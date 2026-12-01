@@ -14,6 +14,7 @@ The visual spec is the Claude Design canvas "Castelo da Cortina Redesign" (artbo
 - Phone (11) 3605-9089 · castelodacortina@hotmail.com · R. Paraguaçú, 51 – Jardim D'Abril, Osasco/SP, CEP 06033-160.
 - Opening hours are intentionally not shown until the owner provides them.
 - Copy must not ask visitors to send photos (of the window, room, façade…); calls to action just invite them to talk on WhatsApp.
+- Every WhatsApp button opens with a pre-filled message starting "Olá, vim pelo site e gostaria de…": the base one is "…fazer um orçamento.", model buttons name the model ("…orçamento de cortina romana."), the home "Agendar uma lavagem" button asks to schedule a cleaning, and the header button and mobile bar name the page's category on Cortinas/Persianas/Toldos. The JSON-LD `sameAs` keeps the plain `wa.me` link.
 
 ## Running locally
 
@@ -27,7 +28,8 @@ python -m http.server 8000   # then open http://localhost:8000
 
 - `index.html` — home. `pages/{cortinas,persianas,toldos,contato}.html` — subpages, assets via `../`.
 - Every page's `<body>` declares `data-page` (home|cortinas|persianas|toldos|contato) and `data-root` (`""` or `"../"`), and contains empty `#site-header` / `#site-footer` slots.
-- `javascript/script.js` — single shared script, loaded at the end of `<body>`. It injects the header (plus the dark top strip on home only), the footer and the fixed mobile WhatsApp bar; sets `aria-current` from `data-page`; runs the mobile menu, the model picker and the lightbox. **Nav links, footer and the WhatsApp number live here** — edit once, not per page.
+- `javascript/script.js` — single shared script, loaded at the end of `<body>`. It injects the header (plus the dark top strip on home only), the footer and the fixed mobile WhatsApp bar; sets `aria-current` from `data-page`; runs the mobile menu, the model picker and the lightbox. **Nav links, footer, the WhatsApp number and every WhatsApp message (`WA_MENSAGENS`) live here** — edit once, not per page.
+- In-page WhatsApp buttons never hard-code `wa.me`: write `<a data-whatsapp="<key>" href="<root>pages/contato.html">` and add the key to `WA_MENSAGENS` (an unknown key falls back to `padrao`). The script swaps in the `wa.me` link with the message and opens it in a new tab; without JS the button leads to the Contato page. Exception: the WhatsApp card on the Contato page itself falls back to the plain `https://wa.me/5511999125703` (so a number change must update it too).
 - `css/style.css` — single stylesheet; design tokens on `:root` (colours, fonts, spacing). Breakpoints: 1060px (menu collapses), 900px, 720px (phone layout + fixed WhatsApp bar).
 - Fonts are self-hosted woff2 in `fonts/` (DM Serif Display for headings, Manrope variable for body; both OFL). Icons are inline SVG.
 

@@ -6,7 +6,8 @@
  *   data-root=""  (home)  ou  data-root="../"  (pages/*) → prefixo dos caminhos
  *
  * Responsabilidades:
- *   1. Injetar cabeçalho (#site-header), rodapé (#site-footer) e a barra fixa do WhatsApp.
+ *   1. Injetar cabeçalho (#site-header), rodapé (#site-footer) e a barra fixa do WhatsApp,
+ *      e montar os links [data-whatsapp] com a mensagem pré-preenchida.
  *   2. Menu recolhível no celular.
  *   3. Seletor de modelos (Cortinas / Persianas).
  *   4. Galerias: botões [data-gallery="img_<página>/<categoria>"] abrem um lightbox
@@ -22,6 +23,59 @@
   var WHATSAPP = "https://wa.me/5511999125703";
   var PHONE = "(11) 3605-9089";
   var EMAIL = "castelodacortina@hotmail.com";
+
+  /* ---------- WhatsApp: número e mensagens num só lugar ----------
+   * Botões no HTML: <a data-whatsapp="<chave>" href="<raiz>pages/contato.html">.
+   * O script troca o href pelo link do WhatsApp com a mensagem da chave
+   * (sem JS, o botão leva à página de Contato). Chave desconhecida → "padrao".
+   * As chaves cortinas/persianas/toldos também são nomes de página (data-page):
+   * o cabeçalho e a barra fixa usam a chave igual à página, se existir. */
+
+  var WA_INICIO = "Olá, vim pelo site e gostaria de ";
+  var WA_ORCAMENTO = WA_INICIO + "fazer um orçamento";
+  var WA_MENSAGENS = {
+    padrao: WA_ORCAMENTO + ".",
+    lavagem: WA_INICIO + "agendar uma lavagem.",
+    // Cabeçalho e barra fixa, conforme a página (data-page).
+    cortinas: WA_ORCAMENTO + " de cortinas.",
+    persianas: WA_ORCAMENTO + " de persianas.",
+    toldos: WA_ORCAMENTO + " de toldos.",
+    // Modelos.
+    "cortina-tecido": WA_ORCAMENTO + " de cortina de tecido.",
+    "cortina-romana": WA_ORCAMENTO + " de cortina romana.",
+    "cortina-rolo": WA_ORCAMENTO + " de cortina rolô.",
+    "cortina-celular": WA_ORCAMENTO + " de cortina celular.",
+    "cortina-fibra-natural": WA_ORCAMENTO + " de cortina de fibra natural.",
+    "cortina-translucida": WA_ORCAMENTO + " de cortina translúcida.",
+    "cortina-teto": WA_ORCAMENTO + " de cortina para teto.",
+    "persiana-madeira": WA_ORCAMENTO + " de persiana horizontal de madeira.",
+    "persiana-aluminio": WA_ORCAMENTO + " de persiana horizontal de alumínio.",
+    "persiana-rolo-dupla": WA_ORCAMENTO + " de persiana rolô dupla.",
+    "persiana-vertical": WA_ORCAMENTO + " de persiana vertical.",
+    "toldo-tecido": WA_ORCAMENTO + " de toldo de tecido.",
+    "toldo-transparente": WA_ORCAMENTO + " de toldo transparente.",
+    toldo: WA_ORCAMENTO + " de toldo.",
+  };
+
+  function temMensagem(chave) {
+    return Object.prototype.hasOwnProperty.call(WA_MENSAGENS, chave);
+  }
+
+  function whatsappUrl(chave) {
+    var texto = WA_MENSAGENS[temMensagem(chave) ? chave : "padrao"];
+    return WHATSAPP + "?text=" + encodeURIComponent(texto);
+  }
+
+  // Chave do cabeçalho e da barra fixa: a categoria da página, se houver.
+  var WA_PAGINA = temMensagem(PAGE) ? PAGE : "padrao";
+
+  function setupWhatsappLinks() {
+    Array.prototype.forEach.call(document.querySelectorAll("a[data-whatsapp]"), function (a) {
+      a.href = whatsappUrl(a.getAttribute("data-whatsapp"));
+      a.target = "_blank";
+      a.rel = "noopener";
+    });
+  }
 
   /* ---------- Ícones (SVG inline, traço) ---------- */
 
@@ -82,7 +136,7 @@
       "</button>" +
       '<nav id="site-nav" class="site-nav" aria-label="Principal">' +
       "<ul>" + links + "</ul>" +
-      '<a class="btn btn-primary btn-sm" href="' + WHATSAPP + '" target="_blank" rel="noopener">' + icon(ICONS.chat) + "Pedir orçamento</a>" +
+      '<a class="btn btn-primary btn-sm" href="' + whatsappUrl(WA_PAGINA) + '" target="_blank" rel="noopener">' + icon(ICONS.chat) + "Pedir orçamento</a>" +
       "</nav>" +
       "</div></header>";
 
@@ -134,7 +188,7 @@
       '<a href="https://www.facebook.com/casteloda.cortina" target="_blank" rel="noopener">Facebook</a>' +
       '<a href="https://g.page/castelo-da-cortina?gm" target="_blank" rel="noopener">Google</a>' +
       "</nav></div></footer>" +
-      '<div class="wa-bar"><a class="btn btn-primary" href="' + WHATSAPP + '" target="_blank" rel="noopener">' +
+      '<div class="wa-bar"><a class="btn btn-primary" href="' + whatsappUrl(WA_PAGINA) + '" target="_blank" rel="noopener">' +
       icon(ICONS.chat) + "Orçamento pelo WhatsApp</a></div>";
   }
 
@@ -308,6 +362,7 @@
 
   renderHeader();
   renderFooter();
+  setupWhatsappLinks();
   setupModelPicker();
   setupGalleries();
 })();
