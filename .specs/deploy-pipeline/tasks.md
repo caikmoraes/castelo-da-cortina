@@ -121,7 +121,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 ## S-2: `deploy.sh` publishes a master commit correctly to a local target
 
 ### T-3: `deploy.sh` publishes a commit's site files within the deletion boundary, plus `test-deploy.sh` run 1
-- **Status:** todo
+- **Status:** done
 - **Commit:**
 - **Implements:** D-1, D-4, D-6, D-8 (the `git archive` part), BR-1, BR-2, BR-5, AC-1.4, AC-2.1, AC-2.2, AC-2.3, AC-4.4 (paths and the top-level listing), A-5 (the `file://` part)
 - **Depends on:** T-1 (it confirms that lftp works for this host)
@@ -129,7 +129,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
   - Create `scripts/test-deploy.sh`. It uses `bash` with `set -euo pipefail`, prints PASS/FAIL per check and exits non-zero on any FAIL.
   - It builds `<tmp>/www/` containing `.htaccess`, `google123.html`, `extra/keep.txt`, `img/stale.webp` and `img/old/x.webp`.
   - **Run 1** is `scripts/deploy.sh --ref HEAD file://<tmp>/www`. T-4 switches it to the default ref. It asserts:
-    - The output has `Removing old file` lines naming exactly `img/stale.webp` and `img/old/x.webp` with their folder prefix, and both are gone from `www/` (AC-2.1, AC-2.2, AC-4.4).
+    - The output has `Removing old file 'img/stale.webp'` and `Removing old directory 'img/old'` (folder-prefixed; a deleted folder is one line), and both are gone from `www/` (AC-2.1, AC-2.2, AC-4.4).
     - At least one `Transferring file` line names a folder-prefixed path, for example `css/style.css` (AC-4.4).
     - The output has `Transferring file` lines for `index.html`, `robots.txt` and `sitemap.xml` (AC-4.4 exception).
     - No output line contains `<tmp>` (AC-4.4).
@@ -173,6 +173,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
     - Add a new stale file `img/stale2.webp` to `www/`.
     - `deploy.sh --dry-run file://…` names it in the output.
     - It still exists afterwards, and no file in `www/` changed (compare checksums of the whole tree before and after).
+    - No output line contains the target URL or its `<tmp>` path: lftp's dry-run lines (`mkdir`, `rm`) print full URLs, which for SFTP would include the user and host, so `deploy.sh` must rewrite them to site-relative paths too (AC-4.5).
   - Confirm that the new checks fail before the code changes.
 - **Code:**
   - The default ref is `origin/master`, after `git fetch origin master`.
@@ -344,6 +345,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 - 2026-12-04 — Raised (goldfish critic): the server address is guessable public DNS but hidden in logs, and was written in the design docs. Decided: it stays secret. It is replaced by `<host>` in every committed file, and T-7 checks that it appears nowhere in the repository.
 
 ## Changelog
+- 2026-12-04 — T-3 expects one line for a deleted folder (owner decision, AC-4.4); T-4 run 5 checks that dry-run lines carry no target URL — implementer findings — Execute (T-3).
 - 2026-12-04 — Revised after the goldfish review:
   - preamble additions: site-files list, check URLs, placeholders, and a known-hosts file kept outside `/tmp`;
   - the coverage table matches the tasks again (R-1, R-6, D-6, D-7);

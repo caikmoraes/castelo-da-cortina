@@ -66,7 +66,7 @@ As a maintainer, I want to see what a publish did and be warned when it fails so
 - **AC-4.1** — Given a publish has finished copying and then deleting files, When it then requests `https://www.castelodacortina.com.br/` and `https://www.castelodacortina.com.br/sitemap.xml`, Then the publish is marked successful only if both answer with HTTP status 200.
 - **AC-4.2** — Given either of those two addresses answers with anything other than 200 (e.g. 403) or doesn't answer, When the check runs, Then the publish is marked failed.
 - **AC-4.3** — Given a publish fails at any step (connection, copy, deletion, check), When it ends, Then the run shows as failed on GitHub, and GitHub sends its standard failure notification to the user who triggered it (for a merged pull request, the person who merged it), according to that user's GitHub notification settings. For a re-run (BR-6, BR-10), GitHub's own rule for re-runs decides who is notified.
-- **AC-4.4** — Given a publish runs, When a maintainer opens its log, Then the log shows the published commit, the list of files created or changed on the server (unchanged files are not listed), and the list of files deleted on the server, each path written relative to the server root (e.g. `css/style.css`). Exception: the three top-level site files (`index.html`, `robots.txt`, `sitemap.xml`) are uploaded and listed on every publish, changed or not.
+- **AC-4.4** — Given a publish runs, When a maintainer opens its log, Then the log shows the published commit, the list of files created or changed on the server (unchanged files are not listed), and the list of files and folders deleted on the server (a folder deleted as a whole is one line naming the folder, not each file inside it), each path written relative to the server root (e.g. `css/style.css`). Exception: the three top-level site files (`index.html`, `robots.txt`, `sitemap.xml`) are uploaded and listed on every publish, changed or not.
 - **AC-4.5** — Given a publish runs, When anyone reads its log, Then the server address, the server account's user name and its password do not appear in it. The port is not secret: it is the standard SFTP/SSH port 22.
 
 ### US-5: A record of every publish
@@ -125,8 +125,10 @@ None.
 - 2026-12-04 — Raised (goldfish critic): manual fallback publishes leave no tag, so the newest tag may not be live. Decided: tags record pipeline publishes only; the manual fallback doesn't tag; README states it (US-5).
 - 2026-12-04 — Raised (design): the three top-level files can't be compared cheaply. Decided: they are uploaded and listed on every publish (AC-4.4 exception).
 - 2026-12-04 — Raised (design): a separate job to print the spec's own "only master" message. Decided: rely on GitHub's environment block and its wording (AC-3.3 reworded).
+- 2026-12-04 — Raised (execute, T-3): lftp logs a whole deleted folder as one line, not each file inside. Decided: the folder line is enough (AC-4.4).
 
 ## Changelog
+- 2026-12-04 — AC-4.4: deleted folders are listed as one line — owner decision on an implementer finding — Execute (T-3).
 - 2026-12-04 — AC-4.4 exception for the three top-level files; AC-3.3 uses GitHub's environment-block wording — owner decisions at the design gate — Design.
 - 2026-12-04 — BR-10 edge for runs too old to re-run; US-5 states what tags mean; BR-9 README items updated — owner decisions on goldfish critic findings — Design.
 - 2026-12-04 — Added G-4, the "Server step succeeded" definition; AC-1.3 now covers tags; AC-4.4 paths are relative; AC-4.3 covers re-runs; BR-10 covers manual and cancelled runs; BR-6 cross-references BR-10 — goldfish critic on the amendment — Design.
