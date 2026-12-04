@@ -122,7 +122,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 
 ### T-3: `deploy.sh` publishes a commit's site files within the deletion boundary, plus `test-deploy.sh` run 1
 - **Status:** done
-- **Commit:**
+- **Commit:** c29ed1b
 - **Implements:** D-1, D-4, D-6, D-8 (the `git archive` part), BR-1, BR-2, BR-5, AC-1.4, AC-2.1, AC-2.2, AC-2.3, AC-4.4 (paths and the top-level listing), A-5 (the `file://` part)
 - **Depends on:** T-1 (it confirms that lftp works for this host)
 - **Tests first:**
@@ -155,7 +155,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
   - `shellcheck` is clean, if installed.
 
 ### T-4: `deploy.sh` publishes only master commits, keeps history file times and supports `--dry-run`; plus test runs 2–5
-- **Status:** todo
+- **Status:** done
 - **Commit:**
 - **Implements:** D-6, D-8 (file times), BR-3, BR-9 (the fallback publishes the remote `master` whatever the working tree holds), BR-10 (an older commit's files are uploaded), AC-4.4, A-5 (the `file://` part)
 - **Depends on:** T-3

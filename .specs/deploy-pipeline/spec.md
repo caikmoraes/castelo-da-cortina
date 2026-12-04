@@ -104,7 +104,7 @@ As a maintainer, I want every successful publish to leave a tag on the published
 - **NFR-1** — Speed: a publish triggered by a push to `master` finishes (including the check of AC-4.1) within 10 minutes of the push, not counting time spent waiting behind another publish (BR-4), and excluding GitHub or hosting-server outages.
 - **NFR-2** — Security: nothing triggered by a pull request or a fork can reach the server credentials or start a publish (AC-1.3).
 - **NFR-3** — Security: the server credentials are readable only by the publish process; they are not visible to maintainers in logs or in the repository (BR-7, AC-4.5).
-- **NFR-4** — Observability: each publish's log keeps the commit and the files sent/deleted (AC-4.4) for as long as GitHub keeps the run.
+- **NFR-4** — Observability: each publish's log keeps the AC-4.4 listing (commit, files sent, files and folders deleted) for as long as GitHub keeps the run.
 - **NFR-5** — Security: the server credentials can be used only by publishes of `master`. A run from any other branch cannot obtain them, even if that branch changes the pipeline itself.
 - Privacy and data retention: not applicable — the site and its files are public and no personal data is handled (confirmed by owner on 2026-12-04).
 
