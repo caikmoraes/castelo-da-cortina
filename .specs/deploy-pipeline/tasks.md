@@ -106,7 +106,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 - **Result:**
 
 ### T-2: Desk-check the runner and concurrency assumptions
-- **Status:** todo
+- **Status:** done
 - **Commit:** — (no code; result recorded here)
 - **Implements:** A-4, A-7
 - **Depends on:** —
@@ -116,7 +116,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 - **Done when:**
   - Both are confirmed, with the source quoted in **Result**.
   - If either is false, stop and go back to design.
-- **Result:**
+- **Result:** 2026-12-04. A-4 confirmed: `ubuntu:24.04` container, `apt-cache policy lftp` → candidate 4.9.2-2ubuntu1.1; `apt-get install -y lftp` took ~6 s. A-7 confirmed: GitHub docs "Control the concurrency of workflows and jobs": "By default, any existing `pending` job or workflow in the same concurrency group will be canceled and the new queued job or workflow will take its place." Also quoted for T-10: "Write access to the repository is required to perform these steps." (manually running a workflow, AC-3.2); "You can re-run a workflow run … up to 30 days after its initial run." and re-runs "use the same `GITHUB_SHA` (commit SHA) and `GITHUB_REF` (git ref) of the original event" (BR-10).
 
 ## S-2: `deploy.sh` publishes a master commit correctly to a local target
 
