@@ -208,7 +208,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 
 ### T-6: Add `.github/workflows/deploy.yml`
 - **Status:** done
-- **Commit:**
+- **Commit:** 5050aa6
 - **Implements:** D-2, D-5, D-7 (no extra branch job), BR-4, BR-6, BR-7, BR-10 (rollback warning), AC-1.1, AC-1.3, AC-3.1, AC-4.1, AC-4.2, AC-4.3, AC-4.5, AC-5.1, AC-5.2, AC-5.3, AC-5.4, NFR-1, NFR-2, NFR-3
 - **Depends on:** T-4
 - **Tests first:**
@@ -255,7 +255,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
   Static asserts passed (no `pull_request`/`tags:`, no `${{` in `run:`, no push/delete/patch/force, AC-5.4 message + `exit 1`, checkout pinned to d23441a = actions/checkout v6). Coordinator added `apt-get update` before installing lftp.
 
 ### T-7: Document the pipeline in README.md and CLAUDE.md
-- **Status:** todo
+- **Status:** done
 - **Commit:**
 - **Implements:** BR-1, BR-6, BR-7, BR-8, BR-9, BR-10, D-4
 - **Depends on:** T-6
@@ -277,6 +277,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
   - no longer say "No deployment config is committed";
   - name the workflow, `scripts/deploy.sh` and the tags;
   - state that a new top-level site file or folder must be added to the list in `deploy.sh` and in the README.
+- **Result:** 2026-12-08. Checklist script (31 checks over the README section and CLAUDE.md, one marker per item 1–10 plus: no `scp -r`, old CLAUDE.md note gone, CLAUDE.md names workflow/deploy.sh/tags and the list rule): 26 FAIL before, 0 FAIL after. `git grep -i` for the real server name (run by the coordinator, value not recorded) found nothing. Coordinator removed a README sentence offering `--ref <tag>` as a manual rollback, which contradicts the owner decision (old versions are rolled back by a revert on `master`).
 - **Done when:**
   - Every item is present.
   - The old scp instructions are gone.
