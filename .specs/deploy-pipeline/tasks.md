@@ -188,7 +188,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 ## S-3: The workflow publishes from GitHub
 
 ### T-5: Create the `production` environment, its branch rule, secrets and variable (Owner-run)
-- **Status:** todo
+- **Status:** done
 - **Commit:** — (repository settings; result recorded here)
 - **Implements:** D-2, D-3, D-7, D-9, BR-3, BR-7, NFR-3, NFR-5, AC-3.3 (the block mechanism)
 - **Depends on:** T-1, which provides `DEPLOY_PATH` and the URL-encoding finding.
@@ -204,7 +204,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
   - Set every secret with `gh secret set <name> --env production`, which reads the value from a prompt or stdin, never from an argument.
   - **`DEPLOY_PASSWORD` is set to a deliberately wrong value for now.** T-9 uses it to exercise a failing first run before setting the real one.
 - **Done when:** every check above shows the expected result, and **Result** records the date and no secret values.
-- **Result:**
+- **Result:** 2026-12-08. Owner created the environment with `gh api` and set the values from shell variables (never as arguments). Checked: `deployment_branch_policy` is `{custom_branch_policies: true, protected_branches: false}`; the only policy is `master` (`branch`); `gh secret list --env production` shows `DEPLOY_HOST`, `DEPLOY_PASSWORD` (deliberately wrong for T-9), `DEPLOY_USER`; `gh variable list --env production` shows `DEPLOY_PATH` = `.`; repository-level secrets and variables are empty.
 
 ### T-6: Add `.github/workflows/deploy.yml`
 - **Status:** done
