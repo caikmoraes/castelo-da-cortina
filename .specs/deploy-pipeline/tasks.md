@@ -70,7 +70,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 ## S-1: Assumptions confirmed
 
 ### T-1: Create the deploy account; check FTP login, the target URL, write rights over existing files and file times (Owner-run)
-- **Status:** todo
+- **Status:** done
 - **Commit:** — (no code; result recorded here)
 - **Implements:** A-1, A-2, A-3, A-5 (the FTP part), A-6 (user-name length), D-1, D-3, D-9, R-6
 - **Depends on:** —
@@ -99,7 +99,11 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
   - **Result** records `DEPLOY_PATH`, whether the user name needs encoding, and the date. It records no host, user name or password.
   - Stop if check 5 fails: the account's rights must be fixed in the panel first.
   - Stop if check 6 fails, and ask the owner whether to accept full uploads (AC-4.4).
-- **Result:** 2026-12-08, partial. The SFTP login of the deploy account failed: the account is FTP-only, and the FTP server answers `AUTH TLS`/`AUTH SSL` with `500 This security scheme is not implemented` (no FTPS). Back to design: the owner chose plain FTP with the dedicated account (D-9). Checks 2–6 rerun over FTP:
+- **Result:** 2026-12-08, partial. The SFTP login of the deploy account failed: the account is FTP-only, and the FTP server answers `AUTH TLS`/`AUTH SSL` with `500 This security scheme is not implemented` (no FTPS). Back to design: the owner chose plain FTP with the dedicated account (D-9), and approved the design and spec amendment the same day. Checks 2–6, rerun over FTP on 2026-12-08:
+  - 2–3: login works; the listing shows the site files directly, so **`DEPLOY_PATH=.`**.
+  - 4: `ftp://<deploy-user>@<host>/.` lists the live `index.html`; the user name needs **no URL encoding**.
+  - 5: overwrite of `robots.txt`, put/rm in `img/`, mkdir/rmdir all succeed (`ALL-OK`).
+  - 6: the first mirror transfers, the second transfers nothing, and the server shows the 2020-01-01 time (the server supports `MLSD` and `MFMT`). The older-time upload **failed at first**: against a remote target lftp keeps a newer server file by default. Fixed with `mirror --upload-older` in `deploy.sh` (design changelog); rerun with it, the 2019-01-01 file was uploaded and the server showed 2019-01-01. Test folder removed.
 
 ### T-2: Desk-check the runner and concurrency assumptions
 - **Status:** done
@@ -370,6 +374,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 - 2026-12-04 — Raised (goldfish critic): the server address is guessable public DNS but hidden in logs, and was written in the design docs. Decided: it stays secret. It is replaced by `<host>` in every committed file, and T-7 checks that it appears nowhere in the repository.
 
 ## Changelog
+- 2026-12-08 — T-1 done over FTP (`DEPLOY_PATH=.`, no URL encoding); `deploy.sh` mirror gets `--upload-older`, found by T-1 check 6 — Execute (T-1).
 - 2026-12-08 — Plain FTP (D-9): T-1 rewritten for FTP with its partial result, T-11 added, the known-hosts file and secret removed from T-5 and T-8, T-7 commit recorded — owner decision on a T-1 finding — Execute (T-1).
 - 2026-12-04 — T-3 expects one line for a deleted folder (owner decision, AC-4.4); T-4 run 5 checks that dry-run lines carry no target URL — implementer findings — Execute (T-3).
 - 2026-12-04 — Revised after the goldfish review:

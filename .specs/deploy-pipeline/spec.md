@@ -3,6 +3,7 @@ feature: deploy-pipeline
 artifact: spec
 status: approved
 approved: 2026-12-04
+amended: 2026-12-08 (AC-4.5 port 21, NFR-3 FTP exception; approved by the owner)
 ---
 
 # Deploy pipeline: Specification

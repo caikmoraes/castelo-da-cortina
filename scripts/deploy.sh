@@ -94,7 +94,9 @@ open_opts=
 script+="open $open_opts \"$target\"
 lcd \"$site\"
 "
-mirror_opts="--reverse --delete --overwrite --verbose=1 --parallel=4"
+# --upload-older: against a remote target lftp otherwise keeps a newer server
+# file, and a rollback (an older commit) would not restore it.
+mirror_opts="--reverse --delete --overwrite --upload-older --verbose=1 --parallel=4"
 if [ "$dry_run" -eq 1 ]; then
   mirror_opts+=" --dry-run"
 else

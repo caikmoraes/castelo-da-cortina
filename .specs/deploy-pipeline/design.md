@@ -3,6 +3,7 @@ feature: deploy-pipeline
 artifact: design
 status: approved
 approved: 2026-12-04
+amended: 2026-12-08 (plain FTP, D-9; approved by the owner)
 ---
 
 # Deploy pipeline: Design
@@ -55,7 +56,7 @@ Serves BR-1, BR-2, BR-3, BR-5, BR-9, AC-1.2, AC-1.4, AC-2.1–2.3, AC-4.4.
 3. **Set file times from history.** For each extracted file, set its modification time to `git log -1 --format=%ct <commit> -- <path>`, the last commit that changed it. Unchanged files then keep the same time as the copy already on the server (A-5). For 380 files this takes a few seconds.
 4. **One `lftp` session.** Connection settings come from the caller (below). The session does:
    - `mput -O <path> index.html robots.txt sitemap.xml`: always uploaded, never deleted (BR-2). `mput` prints nothing, so `deploy.sh` prints `Transferring file '<name>'` for each of the three. They are listed every time (accepted deviation; see D-8).
-   - For each site folder `F` in `css fonts img javascript jsons pages`: `mirror --reverse --delete --verbose=1 --parallel=4 <tmp>/F <path>/F`. lftp compares size and modification time. It uploads files that differ in either, creates missing folders, deletes files and folders under `<path>/F` that the commit lacks (AC-2.1, AC-2.2), and sets each uploaded file's remote time to the local one. Its `--verbose=1` output, `Transferring file …` and `Removing old file …`, is the AC-4.4 log. lftp prints paths relative to the mirrored folder, so `deploy.sh` prefixes each line's path with the folder name (`img/stale.webp`), giving paths relative to the server root. A whole deleted folder appears as one `Removing old directory '<folder>'` line (spec AC-4.4). `mirror` also gets `--overwrite`, so a changed file is replaced in place instead of being logged as removed and re-uploaded, and the session sets `xfer:make-backup no`, because lftp would otherwise leave publicly reachable `<file>~<date>~` backup copies next to every overwritten file. The session opens the full target URL and works with paths relative to it, creating each site folder (`mkdir -p -f`) before mirroring into it, except in a dry run.
+   - For each site folder `F` in `css fonts img javascript jsons pages`: `mirror --reverse --delete --verbose=1 --parallel=4 <tmp>/F <path>/F`. lftp compares size and modification time. It uploads files that differ in either, creates missing folders, deletes files and folders under `<path>/F` that the commit lacks (AC-2.1, AC-2.2), and sets each uploaded file's remote time to the local one. Its `--verbose=1` output, `Transferring file …` and `Removing old file …`, is the AC-4.4 log. lftp prints paths relative to the mirrored folder, so `deploy.sh` prefixes each line's path with the folder name (`img/stale.webp`), giving paths relative to the server root. A whole deleted folder appears as one `Removing old directory '<folder>'` line (spec AC-4.4). `mirror` also gets `--upload-older`, because against a remote target lftp by default keeps a server file that is newer than the local one, which would stop a rollback from restoring it (found in T-1), and `--overwrite`, so a changed file is replaced in place instead of being logged as removed and re-uploaded, and the session sets `xfer:make-backup no`, because lftp would otherwise leave publicly reachable `<file>~<date>~` backup copies next to every overwritten file. The session opens the full target URL and works with paths relative to it, creating each site folder (`mkdir -p -f`) before mirroring into it, except in a dry run.
    - `--dry-run` passes `--dry-run` to `mirror` and skips the `mput`. It prints what would be uploaded and deleted (rollout step 3).
 5. **Exit codes:** `0` on success, `64` for usage, refusal or a missing site file in the commit, and lftp's own non-zero code otherwise.
 
@@ -300,6 +301,7 @@ These are checked first, in this order.
 - 2026-12-04 — Raised (goldfish critic): re-running an old run republishes an old commit. Decided: auto-tag every publish and treat re-run as rollback. Recorded in the spec (US-5, BR-10). For runs older than 30 days, roll back with a revert commit on `master`; the manual fallback does not tag.
 
 ## Changelog
+- 2026-12-08 — `mirror --upload-older`: over FTP, lftp skipped an older same-size file, which a rollback needs to upload (A-5) — Execute (T-1).
 - 2026-12-08 — Switched from SFTP to plain FTP: D-9 added, D-5 superseded, `DEPLOY_KNOWN_HOSTS` dropped, A-1 and A-5 updated, R-8 added — owner decision after T-1 found the account is FTP-only — Execute (T-1).
 - 2026-12-08 — `apt-get update` before installing lftp, so a stale runner package index can't fail the install — Execute (T-6).
 - 2026-12-04 — Recorded `xfer:make-backup no` (found in T-4: overwrites left backup copies) and that `deploy.sh` always fetches `origin master`, so its test needs network access — Execute (T-4).
