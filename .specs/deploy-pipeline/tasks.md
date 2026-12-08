@@ -156,7 +156,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 
 ### T-4: `deploy.sh` publishes only master commits, keeps history file times and supports `--dry-run`; plus test runs 2–5
 - **Status:** done
-- **Commit:**
+- **Commit:** 4c99b58
 - **Implements:** D-6, D-8 (file times), BR-3, BR-9 (the fallback publishes the remote `master` whatever the working tree holds), BR-10 (an older commit's files are uploaded), AC-4.4, A-5 (the `file://` part)
 - **Depends on:** T-3
 - **Tests first:** extend `test-deploy.sh`.
@@ -207,7 +207,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 - **Result:**
 
 ### T-6: Add `.github/workflows/deploy.yml`
-- **Status:** todo
+- **Status:** done
 - **Commit:**
 - **Implements:** D-2, D-5, D-7 (no extra branch job), BR-4, BR-6, BR-7, BR-10 (rollback warning), AC-1.1, AC-1.3, AC-3.1, AC-4.1, AC-4.2, AC-4.3, AC-4.5, AC-5.1, AC-5.2, AC-5.3, AC-5.4, NFR-1, NFR-2, NFR-3
 - **Depends on:** T-4
@@ -242,6 +242,17 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
     6. Tag `deploy-$(date -u +%Y%m%d-%H%M%S)` with `gh api repos/$GITHUB_REPOSITORY/git/refs`. On failure, print `::error::Site published but tag <name> was not created` and `exit 1`.
   - Secrets and `github.*` values reach `run:` only through `env:`.
 - **Done when:** every test above passes.
+- **Result:** 2026-12-08. actionlint (rhysd/actionlint:latest, run by the owner) reported nothing. Check snippet, run locally 2026-12-04: `/` → 200 (rc 0); `/nao-existe-404` → `::error::… answered 404` (rc 1); `https://nao-existe.invalid/` → `answered no answer` (rc 1):
+  ```bash
+  failed=0
+  for url in <urls>; do
+    code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 "$url") || code="no answer"
+    if [ "$code" = "200" ]; then echo "$url answered 200"
+    else echo "::error::$url answered $code"; failed=1; fi
+  done
+  exit "$failed"
+  ```
+  Static asserts passed (no `pull_request`/`tags:`, no `${{` in `run:`, no push/delete/patch/force, AC-5.4 message + `exit 1`, checkout pinned to d23441a = actions/checkout v6). Coordinator added `apt-get update` before installing lftp.
 
 ### T-7: Document the pipeline in README.md and CLAUDE.md
 - **Status:** todo

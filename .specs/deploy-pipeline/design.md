@@ -72,7 +72,7 @@ Serves US-1, US-3, US-4, US-5, BR-3, BR-4, BR-6, BR-7, BR-10, NFR-1–5.
 - **Top-level permissions:** `contents: read`.
 - **Single job `deploy`.** A manual run from another branch is blocked by the `production` environment's branch rule before any step runs; GitHub marks it failed with its own message (AC-3.3, D-7). The job has `environment: production`, `concurrency: { group: production-deploy, cancel-in-progress: false }` (BR-4), `timeout-minutes: 10` (NFR-1) and `permissions: contents: write`, which only this job gets, to create the tag. Its steps:
   1. `actions/checkout` pinned to a full commit SHA, with `fetch-depth: 0` (the full history is needed for step 3 of `deploy.sh`) and `persist-credentials: false`. It checks out `github.sha`, the run's own commit. A re-run keeps its original `github.sha`, which is the rollback mechanism (BR-10).
-  2. `sudo apt-get install -y lftp` (A-4).
+  2. `sudo apt-get update -qq && sudo apt-get install -y -qq lftp` (A-4).
   3. **Announce:** print `Publishing commit $GITHUB_SHA`. Read the current head of `master` with `git ls-remote origin refs/heads/master`. If it differs, print `::warning::Publishing <sha>, which is not the current head of master (<head>): this is a rollback` (BR-10).
   4. **Publish**, a single step so that the environment carries over:
      - write the `DEPLOY_KNOWN_HOSTS` secret to a file with mode 600;
@@ -290,6 +290,7 @@ These are checked first, in this order.
 - 2026-12-04 — Raised (goldfish critic): re-running an old run republishes an old commit. Decided: auto-tag every publish and treat re-run as rollback. Recorded in the spec (US-5, BR-10). For runs older than 30 days, roll back with a revert commit on `master`; the manual fallback does not tag.
 
 ## Changelog
+- 2026-12-08 — `apt-get update` before installing lftp, so a stale runner package index can't fail the install — Execute (T-6).
 - 2026-12-04 — Recorded `xfer:make-backup no` (found in T-4: overwrites left backup copies) and that `deploy.sh` always fetches `origin master`, so its test needs network access — Execute (T-4).
 - 2026-12-04 — Recorded implementation details found in T-3: the folder-deletion log line, `--overwrite`, opening the target URL with relative paths, and `mkdir -p` before each mirror — Execute (T-3).
 - 2026-12-04 — `deploy.sh` prefixes mirror output paths with the folder and prints the three top-level uploads, so the log meets AC-4.4 — tasks-phase goldfish critic — Tasks.

@@ -1,0 +1,82 @@
+# Publishes master to the production server (www/) with scripts/deploy.sh,
+# checks the site answers, then tags the published commit deploy-YYYYMMDD-HHMMSS.
+# Re-running an earlier run publishes that run's own commit again (rollback).
+name: deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # Secrets live only in this environment, whose branch rule allows master only.
+    environment: production
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit to publish
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Announce the commit
+        run: |
+          echo "Publishing commit $GITHUB_SHA"
+          head=$(git ls-remote origin refs/heads/master | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::warning::Publishing $GITHUB_SHA, which is not the current head of master ($head): this is a rollback"
+          fi
+
+      - name: Publish
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+        run: |
+          known_hosts="$RUNNER_TEMP/known_hosts"
+          install -m 600 /dev/null "$known_hosts"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
+          export DEPLOY_KNOWN_HOSTS_FILE="$known_hosts"
+          export LFTP_PASSWORD="$DEPLOY_PASSWORD"
+          scripts/deploy.sh --ref "$GITHUB_SHA" "sftp://$DEPLOY_USER@$DEPLOY_HOST/$DEPLOY_PATH"
+
+      - name: Check the site answers
+        run: |
+          failed=0
+          for url in https://www.castelodacortina.com.br/ https://www.castelodacortina.com.br/sitemap.xml; do
+            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 "$url") || code="no answer"
+            if [ "$code" = "200" ]; then
+              echo "$url answered 200"
+            else
+              echo "::error::$url answered $code"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Tag the published commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="deploy-$(date -u +%Y%m%d-%H%M%S)"
+          if gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$name" -f "sha=$GITHUB_SHA" --silent; then
+            echo "Tagged $GITHUB_SHA as $name"
+          else
+            echo "::error::Site published but tag $name was not created"
+            exit 1
+          fi
