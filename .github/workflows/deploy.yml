@@ -45,15 +45,10 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PASSWORD: ${{ secrets.DEPLOY_PASSWORD }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
         run: |
-          known_hosts="$RUNNER_TEMP/known_hosts"
-          install -m 600 /dev/null "$known_hosts"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known_hosts"
-          export DEPLOY_KNOWN_HOSTS_FILE="$known_hosts"
           export LFTP_PASSWORD="$DEPLOY_PASSWORD"
-          scripts/deploy.sh --ref "$GITHUB_SHA" "sftp://$DEPLOY_USER@$DEPLOY_HOST/$DEPLOY_PATH"
+          scripts/deploy.sh --ref "$GITHUB_SHA" "ftp://$DEPLOY_USER@$DEPLOY_HOST/$DEPLOY_PATH"
 
       - name: Check the site answers
         run: |

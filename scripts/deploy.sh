@@ -3,7 +3,7 @@
 #
 #   scripts/deploy.sh [--dry-run] [--ref <commit>] <target>
 #
-#   <target>  lftp URL of the server root, e.g. sftp://<user>@<host>/<path>
+#   <target>  lftp URL of the server root, e.g. ftp://<user>@<host>/<path>
 #             (production) or file:///abs/path (local test).
 #   --ref     commit to publish (default: origin/master). It must be
 #             origin/master or an ancestor of it; origin master is fetched
@@ -19,8 +19,7 @@
 # folders.
 #
 # Environment:
-#   LFTP_PASSWORD            account password (if unset, lftp prompts)
-#   DEPLOY_KNOWN_HOSTS_FILE  pinned known_hosts file for the SFTP host key
+#   LFTP_PASSWORD  account password (if unset, lftp prompts)
 #
 # Exit codes: 0 ok, 64 usage/refusal/missing site file, otherwise lftp's code.
 #
@@ -90,10 +89,6 @@ set net:timeout 20
 set net:max-retries 2
 set xfer:make-backup no
 "
-if [ -n "${DEPLOY_KNOWN_HOSTS_FILE:-}" ]; then
-  script+="set sftp:connect-program \"ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE\"
-"
-fi
 open_opts=
 [ -n "${LFTP_PASSWORD:-}" ] && open_opts=--env-password
 script+="open $open_opts \"$target\"
@@ -127,7 +122,7 @@ echo "Publishing commit $commit"
 # `name'. Rewrite each line as 'folder/name' so paths are relative to the
 # server root, and turn the markers into log lines for the top-level files.
 # A dry run also prints the commands it would run, with full URLs (which for
-# SFTP hold the user and host) and local paths: rewrite those to paths
+# FTP hold the user and host) and local paths: rewrite those to paths
 # relative to the server root too, dropping any scheme, user and host.
 lftp_rc=0
 printf '%s' "$script" > "$work/session.lftp"

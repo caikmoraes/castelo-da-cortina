@@ -45,7 +45,9 @@ Para criar uma categoria nova, crie a pasta de imagens, rode os dois scripts e a
 
 ## Publicação (deploy)
 
-A publicação é automática: o workflow `.github/workflows/deploy.yml` (GitHub Actions) roda o script `scripts/deploy.sh`, que copia os arquivos do site por SFTP (com o `lftp`) para a pasta `www/` do servidor, que é a raiz do site. O domínio passa pelo Cloudflare. Servidor, usuário e senha nunca vão para o repositório (que é público) nem aparecem nos logs.
+A publicação é automática: o workflow `.github/workflows/deploy.yml` (GitHub Actions) roda o script `scripts/deploy.sh`, que copia os arquivos do site por FTP (com o `lftp`) para a pasta `www/` do servidor, que é a raiz do site. O domínio passa pelo Cloudflare. Servidor, usuário e senha nunca vão para o repositório (que é público) nem aparecem nos logs.
+
+A hospedagem só oferece FTP sem criptografia para a conta do deploy: usuário, senha e arquivos trafegam abertos pela rede a cada publicação, e não há como conferir a identidade do servidor. Por isso a conta é exclusiva do deploy e limitada ao site. Troque a senha de tempos em tempos, e na hora se suspeitar de vazamento (veja abaixo). Se a hospedagem passar a oferecer FTPS, o `lftp` usa a criptografia sozinho.
 
 ### Quando publica
 
@@ -97,13 +99,12 @@ As credenciais ficam no ambiente `production` do GitHub (Settings → Environmen
 
 | Nome | Tipo | Conteúdo |
 | --- | --- | --- |
-| `DEPLOY_HOST` | secret | Nome do servidor SFTP |
-| `DEPLOY_USER` | secret | Usuário da conta de (S)FTP exclusiva do deploy (codificado para URL se tiver caracteres especiais, ex.: `@` → `%40`) |
+| `DEPLOY_HOST` | secret | Nome do servidor FTP |
+| `DEPLOY_USER` | secret | Usuário da conta de FTP exclusiva do deploy (codificado para URL se tiver caracteres especiais, ex.: `@` → `%40`) |
 | `DEPLOY_PASSWORD` | secret | Senha dessa conta |
-| `DEPLOY_KNOWN_HOSTS` | secret | Chave do servidor (linhas do `ssh-keyscan`), para não entregar a senha a um servidor falso |
 | `DEPLOY_PATH` | variável | Raiz do site vista pela conta: `www`, ou `.` se a conta já entra em `www/` |
 
-A porta é a 22 (padrão) e não é configurada.
+A porta é a 21 (padrão do FTP) e não é configurada.
 
 Para trocar a senha (ex.: depois de mudá-la no painel da hospedagem):
 
@@ -111,28 +112,15 @@ Para trocar a senha (ex.: depois de mudá-la no painel da hospedagem):
 gh secret set DEPLOY_PASSWORD --env production   # pede o valor; nunca passe a senha como argumento
 ```
 
-Se o servidor trocar de chave, as publicações falham na conexão. Gere a chave de novo, confira que ela é a mesma que o seu `ssh` já confia (`ssh-keygen -F <servidor>`) e atualize o secret:
-
-```sh
-ssh-keyscan -p 22 <servidor> > ~/.config/castelo-deploy/known_hosts
-gh secret set DEPLOY_KNOWN_HOSTS --env production < ~/.config/castelo-deploy/known_hosts
-```
-
 ### Configuração inicial (uma única vez)
 
-1. No painel da hospedagem, crie uma conta de (S)FTP só para o deploy, com acesso SFTP, cuja pasta inicial seja `www/` ou a pasta acima dela. Use um nome de usuário diferente do comum, com 8 caracteres ou mais (o GitHub esconde esse valor em todo o log, e um nome curto ou comum esconderia outros textos).
-2. Grave a chave do servidor e confira com a que o seu `ssh` já confia:
+1. No painel da hospedagem, crie uma conta de FTP só para o deploy, cuja pasta inicial seja `www/` ou a pasta acima dela. Use um nome de usuário diferente do comum, com 8 caracteres ou mais (o GitHub esconde esse valor em todo o log, e um nome curto ou comum esconderia outros textos).
+2. Entre com a conta nova e descubra o `DEPLOY_PATH`: se aparecer a pasta `www/`, use `www`; se aparecer o `index.html` do site, use `.`.
    ```sh
-   mkdir -p ~/.config/castelo-deploy
-   ssh-keyscan -p 22 <servidor> > ~/.config/castelo-deploy/known_hosts
-   ssh-keygen -F <servidor>
+   lftp -u <usuário> -e 'ls; bye' ftp://<servidor>
    ```
-3. Entre com a conta nova e descubra o `DEPLOY_PATH`: se aparecer a pasta `www/`, use `www`; se aparecer o `index.html` do site, use `.`.
-   ```sh
-   lftp -u <usuário> -e 'set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.config/castelo-deploy/known_hosts"; ls; bye' sftp://<servidor>
-   ```
-4. Crie o ambiente `production` (Settings → Environments), com "Deployment branches" limitado ao branch `master`, os quatro secrets e a variável `DEPLOY_PATH` da tabela acima. Pelo terminal, cada secret com `gh secret set <nome> --env production` (o valor é pedido, não vai como argumento) e a variável com `gh variable set DEPLOY_PATH --env production`. Não crie esses secrets no nível do repositório.
-5. Antes da primeira publicação, rode a publicação manual com `--dry-run` (abaixo) e confira tudo o que seria apagado: a primeira publicação apaga das seis pastas tudo o que foi deixado lá pelas cópias antigas.
+3. Crie o ambiente `production` (Settings → Environments), com "Deployment branches" limitado ao branch `master`, os três secrets e a variável `DEPLOY_PATH` da tabela acima. Pelo terminal, cada secret com `gh secret set <nome> --env production` (o valor é pedido, não vai como argumento) e a variável com `gh variable set DEPLOY_PATH --env production`. Não crie esses secrets no nível do repositório.
+4. Antes da primeira publicação, rode a publicação manual com `--dry-run` (abaixo) e confira tudo o que seria apagado: a primeira publicação apaga das seis pastas tudo o que foi deixado lá pelas cópias antigas.
 
 ### Publicação manual (alternativa)
 
@@ -141,13 +129,12 @@ Use quando o GitHub Actions não puder ser usado (ex.: workflow desativado). Dei
 1. Instale o `lftp` (Arch: `sudo pacman -S lftp`; Debian/Ubuntu: `sudo apt install lftp`).
 2. A partir de qualquer pasta do repositório, veja o que seria enviado e apagado, sem mudar nada:
    ```sh
-   DEPLOY_KNOWN_HOSTS_FILE=~/.config/castelo-deploy/known_hosts \
-     scripts/deploy.sh --dry-run sftp://<usuário>@<servidor>/<DEPLOY_PATH>
+   scripts/deploy.sh --dry-run ftp://<usuário>@<servidor>/<DEPLOY_PATH>
    ```
 3. Se estiver tudo certo, rode o mesmo comando sem `--dry-run`. A senha é pedida pelo `lftp`.
 4. Se a mudança precisar aparecer na hora, limpe o cache do Cloudflare e confira a página inicial e o `/sitemap.xml` no navegador.
 
-O script sempre publica a `master` do GitHub (`origin/master`, buscada na hora), não a sua cópia local: o branch atual, arquivos modificados ou não versionados (como fotos JPEG ainda não otimizadas) nunca são publicados. Sem `DEPLOY_KNOWN_HOSTS_FILE`, o `ssh` usa o seu `~/.ssh/known_hosts`.
+O script sempre publica a `master` do GitHub (`origin/master`, buscada na hora), não a sua cópia local: o branch atual, arquivos modificados ou não versionados (como fotos JPEG ainda não otimizadas) nunca são publicados.
 
 ### Testar o script de publicação
 

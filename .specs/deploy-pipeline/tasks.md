@@ -7,17 +7,16 @@ approved: 2026-12-04
 
 # Deploy pipeline: Tasks
 
-Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved 2026-12-04). Read both in full before any task. The IDs cited here (AC-, BR-, NFR-, D-, A-, R-) are defined there.
+Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved 2026-12-04, amended 2026-12-08: plain FTP, D-9). Read both in full before any task. The IDs cited here (AC-, BR-, NFR-, D-, A-, R-) are defined there.
 
 **How the work is organised**
 - **Branch and PR:** everything happens on one feature branch, `deploy-pipeline`. Each code task is one commit, and one pull request carries the whole feature. The owner merges it in T-9.
 - **Owner-run tasks** need the hosting panel, the account password or the GitHub repository settings. Claude prepares the exact commands, the owner runs them, and the outcome is written into the task's **Result** line in this file. Any checklist or snippet a task calls for also goes into its Result line.
-- **Placeholders** stand for values that must never be written in committed files: `<host>` is the SFTP server name (the `DEPLOY_HOST` secret), `<deploy-user>` is the dedicated deploy account, and `<main-user>` is the owner's existing hosting login. `git grep` for the real server name must find nothing in the repository, `.specs/` included.
+- **Placeholders** stand for values that must never be written in committed files: `<host>` is the FTP server name (the `DEPLOY_HOST` secret), `<deploy-user>` is the dedicated deploy account, and `<main-user>` is the owner's existing hosting login. `git grep` for the real server name must find nothing in the repository, `.specs/` included.
 - **Site files**, the list held in `scripts/deploy.sh`:
   - top-level files: `index.html`, `robots.txt`, `sitemap.xml`;
   - site folders: `css`, `fonts`, `img`, `javascript`, `jsons`, `pages`.
 - **Check URLs** (AC-4.1): `https://www.castelodacortina.com.br/` and `https://www.castelodacortina.com.br/sitemap.xml`.
-- **Known-hosts file:** T-1 saves it to `~/.config/castelo-deploy/known_hosts`, outside the repository, so that it survives reboots. If the file is missing, re-run T-1 check 1.
 - **Local prerequisites:** `git`, `bash`, `lftp` and `curl`. On Arch, install lftp with `sudo pacman -S lftp`. `shellcheck` and `actionlint` are optional.
 
 ## Coverage
@@ -55,10 +54,11 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 | D-2 | T-5, T-6 |
 | D-3 | T-1, T-5 |
 | D-4 | T-3, T-7 |
-| D-5 | T-1, T-5, T-6 |
+| D-5 | superseded by D-9 |
 | D-6 | T-3, T-4 |
 | D-7 | T-5, T-6, T-10 |
 | D-8 | T-3, T-4 |
+| D-9 | T-1, T-11 |
 | A-1, A-2, A-3 | T-1 |
 | A-4 | T-2, T-9 |
 | A-5 | T-1, T-3, T-4, T-9 |
@@ -69,41 +69,37 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 
 ## S-1: Assumptions confirmed
 
-### T-1: Create the deploy account; check SFTP login, the target URL, write rights over existing files and file times (Owner-run)
+### T-1: Create the deploy account; check FTP login, the target URL, write rights over existing files and file times (Owner-run)
 - **Status:** todo
 - **Commit:** — (no code; result recorded here)
-- **Implements:** A-1, A-2, A-3, A-5 (the SFTP part), A-6 (user-name length), D-1, D-3, D-5, R-6
+- **Implements:** A-1, A-2, A-3, A-5 (the FTP part), A-6 (user-name length), D-1, D-3, D-9, R-6
 - **Depends on:** —
-- **Account:** in the hosting provider's control panel, the owner creates an extra (S)FTP account whose home folder is the site root (`www/`) or the folder above it.
+- **Account:** in the hosting provider's control panel, the owner creates an extra FTP account whose home folder is the site root (`www/`) or the folder above it.
   - The user name must be distinctive, with at least 8 characters and not an ordinary word such as `deploy`. GitHub masks every occurrence of the value in logs, and a short or common name would blank out unrelated log text (A-6).
-  - If the panel offers SFTP or SSH access for extra accounts, enable it.
-  - `<main-user>` is the existing login the owner uses today for `ssh <main-user>@<host>`.
+  - `<main-user>` is the existing login the owner uses today.
 - **Tests first** (each check passes only if its expected output is seen):
-  1. **Host key.**
-     - `mkdir -p ~/.config/castelo-deploy && ssh-keyscan -p 22 <host> > ~/.config/castelo-deploy/known_hosts` writes rsa/ecdsa/ed25519 lines.
-     - The owner compares them with `ssh-keygen -F <host>`, the key their own `ssh <main-user>@<host>` already trusts. They must match.
-  2. **A-1, SFTP login.** `lftp -u <deploy-user> -e 'set sftp:connect-program "ssh -a -x -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.config/castelo-deploy/known_hosts"; ls; bye' sftp://<host>` asks for the password and lists a folder.
+  1. **Server identity (dropped).** The SFTP host-key check was run on 2026-12-08 and matched, but it no longer applies: the account is FTP-only (D-9).
+  2. **A-1, FTP login.** `lftp -u <deploy-user> -e 'set cmd:fail-exit yes; ls; bye' ftp://<host>` asks for the password and lists a folder.
   3. **A-3, landing folder.** In that listing, either `www/` appears (`DEPLOY_PATH=www`) or the live `index.html` appears directly (`DEPLOY_PATH=.`).
-  4. **The exact target URL form that `deploy.sh` uses.** `lftp -e '<same set as above>; cls -l index.html; bye' "sftp://<deploy-user>@<host>/<DEPLOY_PATH>"` lists the live `index.html`. This shows whether lftp reads the URL path relative to the account's home folder.
+  4. **The exact target URL form that `deploy.sh` uses.** `lftp -e 'set cmd:fail-exit yes; cls -l index.html; bye' "ftp://<deploy-user>@<host>/<DEPLOY_PATH>"` lists the live `index.html`. This shows whether lftp reads the URL path relative to the account's home folder.
      - If the user name contains `@` or other special characters, record whether it must be URL-encoded (`%40`).
      - If the path turns out to be absolute, record the form that works, for example `/~/www`, and use it as `DEPLOY_PATH`.
   5. **A-2, write rights over files the main account uploaded.** In the deploy-account session:
      - `get <DEPLOY_PATH>/robots.txt -o /tmp/r.txt`, then `put /tmp/r.txt -o <DEPLOY_PATH>/robots.txt`. The `put` succeeds; the file content is unchanged.
      - `put /tmp/r.txt -o <DEPLOY_PATH>/img/.deploy-check`, then `rm <DEPLOY_PATH>/img/.deploy-check`. Both succeed inside an existing site folder.
      - `mkdir` and `rmdir` of `<DEPLOY_PATH>/.deploy-check` both succeed.
-  6. **A-5, file times over SFTP.**
+  6. **A-5, file times over FTP.**
      - Make a local folder `chk/` holding `a.txt` with an old time (`touch -d 2020-01-01 chk/a.txt`).
      - `mirror --reverse --verbose=1 chk <DEPLOY_PATH>/.deploy-check`, run twice: the first prints `Transferring file`, the second prints nothing.
      - `cls -l --time-style=%Y-%m-%d <DEPLOY_PATH>/.deploy-check` shows 2020-01-01.
      - Then `touch -d 2019-01-01 chk/a.txt` and mirror again. It prints `Transferring file`: an *older* local time still uploads, which a rollback relies on.
      - Finish with `rm -r <DEPLOY_PATH>/.deploy-check`.
 - **Done when:**
-  - All six checks pass.
+  - Checks 2–6 pass.
   - **Result** records `DEPLOY_PATH`, whether the user name needs encoding, and the date. It records no host, user name or password.
-  - Stop if A-1 fails because extra accounts get plain FTP only: that goes back to design (an owner decision).
   - Stop if check 5 fails: the account's rights must be fixed in the panel first.
   - Stop if check 6 fails, and ask the owner whether to accept full uploads (AC-4.4).
-- **Result:**
+- **Result:** 2026-12-08, partial. The SFTP login of the deploy account failed: the account is FTP-only, and the FTP server answers `AUTH TLS`/`AUTH SSL` with `500 This security scheme is not implemented` (no FTPS). Back to design: the owner chose plain FTP with the dedicated account (D-9). Checks 2–6 rerun over FTP:
 
 ### T-2: Desk-check the runner and concurrency assumptions
 - **Status:** done
@@ -190,18 +186,18 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 ### T-5: Create the `production` environment, its branch rule, secrets and variable (Owner-run)
 - **Status:** todo
 - **Commit:** — (repository settings; result recorded here)
-- **Implements:** D-2, D-3, D-5, D-7, BR-3, BR-7, NFR-3, NFR-5, AC-3.3 (the block mechanism)
-- **Depends on:** T-1, which provides `DEPLOY_PATH`, the URL-encoding finding and the known-hosts file.
+- **Implements:** D-2, D-3, D-7, D-9, BR-3, BR-7, NFR-3, NFR-5, AC-3.3 (the block mechanism)
+- **Depends on:** T-1, which provides `DEPLOY_PATH` and the URL-encoding finding.
 - **Tests first:**
   - `gh api repos/caikmoraes/castelo-da-cortina/environments/production` shows `deployment_branch_policy` with `custom_branch_policies: true`.
   - `gh api …/environments/production/deployment-branch-policies` lists exactly one policy, `master`, of type `branch`.
-  - `gh secret list --env production` lists `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PASSWORD` and `DEPLOY_KNOWN_HOSTS`.
+  - `gh secret list --env production` lists `DEPLOY_HOST`, `DEPLOY_USER` and `DEPLOY_PASSWORD`, and no `DEPLOY_KNOWN_HOSTS` (D-9).
   - `gh variable list --env production` lists `DEPLOY_PATH`.
   - `gh secret list` at repository level lists none of them.
 - **Steps:**
   - Create the environment and its branch policy, in the UI or with `gh api`. Claude prepares the commands.
   - Set `DEPLOY_USER` URL-encoded if T-1 found that necessary.
-  - Set every secret with `gh secret set <name> --env production`, which reads the value from a prompt or stdin, never from an argument. `DEPLOY_KNOWN_HOSTS` takes the contents of `~/.config/castelo-deploy/known_hosts`.
+  - Set every secret with `gh secret set <name> --env production`, which reads the value from a prompt or stdin, never from an argument.
   - **`DEPLOY_PASSWORD` is set to a deliberately wrong value for now.** T-9 uses it to exercise a failing first run before setting the real one.
 - **Done when:** every check above shows the expected result, and **Result** records the date and no secret values.
 - **Result:**
@@ -256,7 +252,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 
 ### T-7: Document the pipeline in README.md and CLAUDE.md
 - **Status:** done
-- **Commit:**
+- **Commit:** 1cef43c
 - **Implements:** BR-1, BR-6, BR-7, BR-8, BR-9, BR-10, D-4
 - **Depends on:** T-6
 - **Tests first:** write this checklist in the Result line, and confirm that it **fails** against the current README.
@@ -289,9 +285,9 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 - **Status:** todo
 - **Commit:** — (result recorded here)
 - **Implements:** R-1, R-6, AC-1.4, A-3 (confirmation)
-- **Depends on:** T-1, T-4
+- **Depends on:** T-1, T-4, T-11
 - **Tests first:**
-  - On the feature branch, run `DEPLOY_KNOWN_HOSTS_FILE=~/.config/castelo-deploy/known_hosts scripts/deploy.sh --dry-run "sftp://<deploy-user>@<host>/<DEPLOY_PATH>"`.
+  - On the feature branch, run `scripts/deploy.sh --dry-run "ftp://<deploy-user>@<host>/<DEPLOY_PATH>"`.
     - It publishes the remote `master` content using the working tree's script.
   - **Positive target check (R-6):** in the same target, `lftp … -e 'cls -l index.html; bye'` lists the live `index.html`.
     - Stop if it doesn't.
@@ -305,8 +301,8 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 ### T-9: Merge, watch the deliberate failing first run, then the first real publish (Owner-run, with Claude checking logs)
 - **Status:** todo
 - **Commit:** — (merge commit hash recorded here)
-- **Implements:** AC-1.1, AC-1.2, AC-3.1, AC-4.1, AC-4.3, AC-4.4, AC-4.5, AC-5.1, AC-5.2, NFR-1, A-4, A-5 (the SFTP part), A-6
-- **Depends on:** T-5, T-6, T-7, T-8
+- **Implements:** AC-1.1, AC-1.2, AC-3.1, AC-4.1, AC-4.3, AC-4.4, AC-4.5, AC-5.1, AC-5.2, NFR-1, A-4, A-5 (the FTP part), A-6
+- **Depends on:** T-5, T-6, T-7, T-8, T-11
 - **Tests first** (expected observations, written before merging):
   1. **The merge push starts a run on the merge commit (AC-1.1).** It fails at login because of the wrong password:
      - the run shows red, and the person who merged gets GitHub's failure e-mail if their notification settings allow it (AC-4.3);
@@ -320,7 +316,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
      - A `deploy-YYYYMMDD-HHMMSS` tag points at that SHA (AC-5.1), and it appears unmasked in the log.
      - The log grep again finds 0 matches (AC-4.5).
   3. **Freshness (AC-1.2).** `curl -s 'https://www.castelodacortina.com.br/css/style.css?v=<sha>'` and the same for `pages/contato.html` are identical to `git show <sha>:<path>`.
-  4. **A second "Run workflow" ("run B") lists only the three top-level files** (A-5 over SFTP, AC-4.4).
+  4. **A second "Run workflow" ("run B") lists only the three top-level files** (A-5 over FTP, AC-4.4).
 - **Done when:** every observation matches, and **Result** records the run IDs (failed, A, B) and the tag names.
 - **Result:**
 
@@ -353,10 +349,28 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04), design.md (approved
 - **Done when:** every observation matches, and **Result** records the run IDs.
 - **Result:**
 
+### T-11: Switch `deploy.sh`, the workflow and the docs to plain FTP
+- **Status:** done
+- **Commit:** (this commit)
+- **Implements:** D-9, D-1, R-8, spec AC-4.5 (port 21), NFR-3 (exception)
+- **Depends on:** the owner decision of 2026-12-08 (design D-9)
+- **Tests first:**
+  - `git grep -niE 'sftp|known_hosts|connect-program' -- scripts .github README.md CLAUDE.md` finds nothing but the CLAUDE.md note that the host offers no SFTP.
+  - `scripts/test-deploy.sh` still passes every check (the `file://` target is protocol-independent).
+  - shellcheck on both scripts and actionlint on the workflow report nothing.
+- **Steps:**
+  - `deploy.sh`: drop `DEPLOY_KNOWN_HOSTS_FILE` and the `sftp:connect-program` setting; the usage example becomes `ftp://<user>@<host>/<path>`.
+  - Workflow: drop the `DEPLOY_KNOWN_HOSTS` secret and its file; the target becomes `ftp://$DEPLOY_USER@$DEPLOY_HOST/$DEPLOY_PATH`.
+  - README: FTP instead of SFTP, the unencrypted-transfer warning and password advice (R-8), three secrets, port 21, no host-key steps. CLAUDE.md: FTP.
+- **Done when:** the tests above pass.
+- **Result:** 2026-12-08. The grep finds only the CLAUDE.md note; `test-deploy.sh` passes all 43 checks; shellcheck (koalaman/shellcheck:stable) and actionlint (rhysd/actionlint:latest) report nothing.
+
 ## Owner decisions
+- 2026-12-08 — Raised (T-1): the deploy account is FTP-only and the server has no FTPS. Decided: plain FTP with the dedicated account (design D-9). T-1 check 1 dropped, T-11 added, T-5/T-8/T-9 updated.
 - 2026-12-04 — Raised (goldfish critic): the server address is guessable public DNS but hidden in logs, and was written in the design docs. Decided: it stays secret. It is replaced by `<host>` in every committed file, and T-7 checks that it appears nowhere in the repository.
 
 ## Changelog
+- 2026-12-08 — Plain FTP (D-9): T-1 rewritten for FTP with its partial result, T-11 added, the known-hosts file and secret removed from T-5 and T-8, T-7 commit recorded — owner decision on a T-1 finding — Execute (T-1).
 - 2026-12-04 — T-3 expects one line for a deleted folder (owner decision, AC-4.4); T-4 run 5 checks that dry-run lines carry no target URL — implementer findings — Execute (T-3).
 - 2026-12-04 — Revised after the goldfish review:
   - preamble additions: site-files list, check URLs, placeholders, and a known-hosts file kept outside `/tmp`;

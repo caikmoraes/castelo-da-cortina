@@ -67,7 +67,7 @@ As a maintainer, I want to see what a publish did and be warned when it fails so
 - **AC-4.2** — Given either of those two addresses answers with anything other than 200 (e.g. 403) or doesn't answer, When the check runs, Then the publish is marked failed.
 - **AC-4.3** — Given a publish fails at any step (connection, copy, deletion, check), When it ends, Then the run shows as failed on GitHub, and GitHub sends its standard failure notification to the user who triggered it (for a merged pull request, the person who merged it), according to that user's GitHub notification settings. For a re-run (BR-6, BR-10), GitHub's own rule for re-runs decides who is notified.
 - **AC-4.4** — Given a publish runs, When a maintainer opens its log, Then the log shows the published commit, the list of files created or changed on the server (unchanged files are not listed), and the list of files and folders deleted on the server (a folder deleted as a whole is one line naming the folder, not each file inside it), each path written relative to the server root (e.g. `css/style.css`). Exception: the three top-level site files (`index.html`, `robots.txt`, `sitemap.xml`) are uploaded and listed on every publish, changed or not.
-- **AC-4.5** — Given a publish runs, When anyone reads its log, Then the server address, the server account's user name and its password do not appear in it. The port is not secret: it is the standard SFTP/SSH port 22.
+- **AC-4.5** — Given a publish runs, When anyone reads its log, Then the server address, the server account's user name and its password do not appear in it. The port is not secret: it is the standard FTP port 21.
 
 ### US-5: A record of every publish
 As a maintainer, I want every successful publish to leave a tag on the published commit so that I can see which version the pipeline last published and when each version went out. Tags record pipeline publishes only: a publish done with the manual fallback (BR-9) creates no tag, so after one the newest tag may not be what is live; the README says so.
@@ -103,7 +103,7 @@ As a maintainer, I want every successful publish to leave a tag on the published
 ## Non-functional requirements
 - **NFR-1** — Speed: a publish triggered by a push to `master` finishes (including the check of AC-4.1) within 10 minutes of the push, not counting time spent waiting behind another publish (BR-4), and excluding GitHub or hosting-server outages.
 - **NFR-2** — Security: nothing triggered by a pull request or a fork can reach the server credentials or start a publish (AC-1.3).
-- **NFR-3** — Security: the server credentials are readable only by the publish process; they are not visible to maintainers in logs or in the repository (BR-7, AC-4.5).
+- **NFR-3** — Security: the server credentials are readable only by the publish process; they are not visible to maintainers in logs or in the repository (BR-7, AC-4.5). Exception, an owner decision of 2026-12-08: the server offers plain FTP only, so the user name and password cross the network unencrypted on each publish.
 - **NFR-4** — Observability: each publish's log keeps the AC-4.4 listing (commit, files sent, files and folders deleted) for as long as GitHub keeps the run.
 - **NFR-5** — Security: the server credentials can be used only by publishes of `master`. A run from any other branch cannot obtain them, even if that branch changes the pipeline itself.
 - Privacy and data retention: not applicable — the site and its files are public and no personal data is handled (confirmed by owner on 2026-12-04).
@@ -112,6 +112,7 @@ As a maintainer, I want every successful publish to leave a tag on the published
 None.
 
 ## Owner decisions
+- 2026-12-08 — Raised (T-1): the deploy account gets plain FTP only and the server offers no FTPS. Decided: publish over plain FTP with the dedicated account, accepting that the user name and password cross the network unencrypted (NFR-3 exception; AC-4.5 port is now 21).
 - 2026-12-04 — Raised: purging the Cloudflare cache automatically so changes show at once. Decided: no; the pipeline copies files only, like the manual process, and holds no Cloudflare credentials. Why: owner wants the pipeline to do what is done by hand, without Cloudflare access.
 - 2026-12-04 — Raised: mirroring deletes files; a broken commit would remove many live files. Proposed a guard (abort if `index.html` missing or more than 25% of live files would be deleted). Decided: no guard, `master` is the truth.
 - 2026-12-04 — Raised: an exclusion list would publish new top-level files/folders automatically. Decided: fixed site-files list as in the README. Why: owner prefers an explicit list.
@@ -128,6 +129,7 @@ None.
 - 2026-12-04 — Raised (execute, T-3): lftp logs a whole deleted folder as one line, not each file inside. Decided: the folder line is enough (AC-4.4).
 
 ## Changelog
+- 2026-12-08 — AC-4.5 port 21 (FTP); NFR-3 exception for unencrypted FTP — owner decision on a T-1 finding — Execute (T-1).
 - 2026-12-04 — AC-4.4: deleted folders are listed as one line — owner decision on an implementer finding — Execute (T-3).
 - 2026-12-04 — AC-4.4 exception for the three top-level files; AC-3.3 uses GitHub's environment-block wording — owner decisions at the design gate — Design.
 - 2026-12-04 — BR-10 edge for runs too old to re-run; US-5 states what tags mean; BR-9 README items updated — owner decisions on goldfish critic findings — Design.
