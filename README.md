@@ -45,7 +45,7 @@ Para criar uma categoria nova, crie a pasta de imagens, rode os dois scripts e a
 
 ## Publicação (deploy)
 
-A publicação é automática: o workflow `.github/workflows/deploy.yml` (GitHub Actions) roda o script `scripts/deploy.sh`, que copia os arquivos do site por FTP (com o `lftp`) para a pasta `www/` do servidor, que é a raiz do site. O domínio passa pelo Cloudflare. Servidor, usuário e senha nunca vão para o repositório (que é público) nem aparecem nos logs.
+A publicação é automática: o workflow `.github/workflows/deploy.yml` (GitHub Actions) roda o script `scripts/deploy.sh`, que copia os arquivos do site por FTP (com o `lftp`) para a pasta `castelo-da-cortina/` do servidor, que é a raiz do site. O domínio passa pelo Cloudflare. Servidor, usuário e senha nunca vão para o repositório (que é público) nem aparecem nos logs.
 
 A hospedagem só oferece FTP sem criptografia para a conta do deploy: usuário, senha e arquivos trafegam abertos pela rede a cada publicação, e não há como conferir a identidade do servidor. Por isso a conta é exclusiva do deploy e limitada ao site. Troque a senha de tempos em tempos, e na hora se suspeitar de vazamento (veja abaixo). Se a hospedagem passar a oferecer FTPS, o `lftp` usa a criptografia sozinho.
 
@@ -61,7 +61,7 @@ Cada publicação copia os arquivos, apaga o que sobrou (veja abaixo) e confere 
 
 Só estes arquivos do repositório vão para o servidor: `index.html`, `robots.txt`, `sitemap.xml` e as pastas `css/`, `fonts/`, `img/`, `javascript/`, `jsons/` e `pages/`. Nada mais (`scripts/`, `README.md`, `CLAUDE.md`, `.github/`, `.specs/`…). Um arquivo novo dentro dessas pastas é publicado sozinho; um arquivo ou pasta novo na raiz do repositório só é publicado depois de entrar na lista de `scripts/deploy.sh` **e** nesta lista.
 
-O servidor fica igual ao commit publicado **só dentro das seis pastas**: o que não existe mais no repositório é apagado delas (arquivos e subpastas). No topo de `www/` o pipeline nunca apaga nada: `index.html`, `robots.txt` e `sitemap.xml` são sempre enviados (por isso aparecem em todo log), e outros arquivos da hospedagem (`.htaccess`, arquivos de verificação do Google, pastas do painel…) ficam intactos. Se `robots.txt`, `sitemap.xml` ou uma das seis pastas sair do repositório, apague-a à mão no servidor.
+O servidor fica igual ao commit publicado **só dentro das seis pastas**: o que não existe mais no repositório é apagado delas (arquivos e subpastas). No topo de `castelo-da-cortina/` o pipeline nunca apaga nada: `index.html`, `robots.txt` e `sitemap.xml` são sempre enviados (por isso aparecem em todo log), e outros arquivos da hospedagem (`.htaccess`, arquivos de verificação do Google, pastas do painel…) ficam intactos. Se `robots.txt`, `sitemap.xml` ou uma das seis pastas sair do repositório, apague-a à mão no servidor.
 
 Não há trava de conteúdo: o que estiver na `master` é espelhado, mesmo que isso apague muitas fotos.
 
@@ -102,7 +102,7 @@ As credenciais ficam no ambiente `production` do GitHub (Settings → Environmen
 | `DEPLOY_HOST` | secret | Nome do servidor FTP |
 | `DEPLOY_USER` | secret | Usuário da conta de FTP exclusiva do deploy (codificado para URL se tiver caracteres especiais, ex.: `@` → `%40`) |
 | `DEPLOY_PASSWORD` | secret | Senha dessa conta |
-| `DEPLOY_PATH` | variável | Raiz do site vista pela conta: `www`, ou `.` se a conta já entra em `www/` |
+| `DEPLOY_PATH` | variável | Raiz do site vista pela conta: `.`, porque a conta já entra na pasta `castelo-da-cortina/` |
 
 A porta é a 21 (padrão do FTP) e não é configurada.
 
@@ -114,8 +114,8 @@ gh secret set DEPLOY_PASSWORD --env production   # pede o valor; nunca passe a s
 
 ### Configuração inicial (uma única vez)
 
-1. No painel da hospedagem, crie uma conta de FTP só para o deploy, cuja pasta inicial seja `www/` ou a pasta acima dela. Use um nome de usuário diferente do comum, com 8 caracteres ou mais (o GitHub esconde esse valor em todo o log, e um nome curto ou comum esconderia outros textos).
-2. Entre com a conta nova e descubra o `DEPLOY_PATH`: se aparecer a pasta `www/`, use `www`; se aparecer o `index.html` do site, use `.`.
+1. No painel da hospedagem, crie uma conta de FTP só para o deploy, cuja pasta inicial seja a pasta do site, `castelo-da-cortina/`. Use um nome de usuário diferente do comum, com 8 caracteres ou mais (o GitHub esconde esse valor em todo o log, e um nome curto ou comum esconderia outros textos).
+2. Entre com a conta nova e descubra o `DEPLOY_PATH`: se aparecer o `index.html` do site, use `.`; se aparecer a pasta `castelo-da-cortina/`, use `castelo-da-cortina`.
    ```sh
    lftp -u <usuário> -e 'ls; bye' ftp://<servidor>
    ```

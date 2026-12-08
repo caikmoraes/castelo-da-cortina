@@ -1,4 +1,4 @@
-# Publishes master to the production server (www/) with scripts/deploy.sh,
+# Publishes master to the production server (castelo-da-cortina/) with scripts/deploy.sh,
 # checks the site answers, then tags the published commit deploy-YYYYMMDD-HHMMSS.
 # Re-running an earlier run publishes that run's own commit again (rollback).
 name: deploy

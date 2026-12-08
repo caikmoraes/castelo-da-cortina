@@ -9,7 +9,7 @@ amended: 2026-12-08 (AC-4.5 port 21, NFR-3 FTP exception; approved by the owner)
 # Deploy pipeline: Specification
 
 ## Problem
-The Castelo da Cortina site (https://www.castelodacortina.com.br, behind Cloudflare) is published by hand: a maintainer updates their local `master`, copies the site files to the hosting server's `www/` folder over SSH, and checks the site in a browser (see "Publicação (deploy)" in `README.md`). Every change merged to `master` therefore waits until someone remembers to publish it, the copy depends on one person's machine and credentials, and files removed from the repository are never removed from the server, so old photos and pages stay publicly reachable. The owner wants `master` to reach the server automatically, the same way it is done by hand today, with a record of each published version and a way back to an earlier one.
+The Castelo da Cortina site (https://www.castelodacortina.com.br, behind Cloudflare) is published by hand: a maintainer updates their local `master`, copies the site files to the hosting server's `castelo-da-cortina/` folder over SSH, and checks the site in a browser (see "Publicação (deploy)" in `README.md`). Every change merged to `master` therefore waits until someone remembers to publish it, the copy depends on one person's machine and credentials, and files removed from the repository are never removed from the server, so old photos and pages stay publicly reachable. The owner wants `master` to reach the server automatically, the same way it is done by hand today, with a record of each published version and a way back to an earlier one.
 
 ## Goals
 - G-1: Every update to `master` is published to the production server without anyone running commands.
@@ -28,7 +28,7 @@ The Castelo da Cortina site (https://www.castelodacortina.com.br, behind Cloudfl
 ## Definitions
 - **Site files**: exactly these paths at the repository root: `index.html`, `robots.txt`, `sitemap.xml`, and the folders `css/`, `fonts/`, `img/`, `javascript/`, `jsons/`, `pages/` with everything inside them. Nothing else in the repository is published (not `.git`, `.github`, `.specs`, `scripts/`, `README.md`, `CLAUDE.md`, or any other file or folder).
 - **Site folders**: the six folders in the list above.
-- **Server root**: the `www/` folder on the hosting server, which is the root of the site.
+- **Server root**: the `castelo-da-cortina/` folder on the hosting server, which is the root of the site.
 - **Publish**: one run of the pipeline that copies one `master` commit to the server. A run that stops before touching the server (AC-3.3) or is dropped while waiting (BR-4) is not a publish.
 - **Maintainer**: anyone with write access to the GitHub repository.
 - **Server step succeeded**: the publish finished copying, deleting and the AC-4.1 check without error. ACs that say "the publish succeeds" mean this. The **run** is shown as successful only when the server step succeeded and its tag was created (US-5).
@@ -42,7 +42,7 @@ As a maintainer, I want every update to `master` to be published to the server a
 - **AC-1.1** — Given a commit is pushed or merged to `master`, When the push completes, Then a publish of that commit is requested without any human action, and it runs at once or waits as described in BR-4.
 - **AC-1.2** — Given a publish of commit C succeeds, When anyone requests any site file from the production URL with a cache-busting query string (e.g. `/css/style.css?v=<commit>`), so that the Cloudflare cache is bypassed, Then they receive that file's content as it is in commit C.
 - **AC-1.3** — Given a push to any branch other than `master`, a pull request (from the repository or from a fork), or the creation or push of any tag (including `deploy-…` tags), When it happens, Then no publish starts.
-- **AC-1.4** — Given a publish succeeds, When a maintainer looks at the server root, Then the site files sit directly in `www/` (e.g. `www/index.html`, `www/css/style.css`), never in a subfolder of it.
+- **AC-1.4** — Given a publish succeeds, When a maintainer looks at the server root, Then the site files sit directly in `castelo-da-cortina/` (e.g. `castelo-da-cortina/index.html`, `castelo-da-cortina/css/style.css`), never in a subfolder of it.
 
 ### US-2: Removed files disappear from the site
 As the owner, I want files removed from the site folders in `master` to be removed from the server so that old photos and pages are no longer reachable.
@@ -50,7 +50,7 @@ As the owner, I want files removed from the site folders in `master` to be remov
 **Acceptance criteria**
 - **AC-2.1** — Given a file inside a site folder exists on the server but not in the published commit (e.g. `img/img_toldos/x.webp` was deleted from the repo), When the publish succeeds, Then that file no longer exists on the server.
 - **AC-2.2** — Given a folder nested inside a site folder exists on the server but not in the published commit (e.g. `img/img_cortinas/old-category/`), When the publish succeeds, Then that folder and its contents no longer exist on the server.
-- **AC-2.3** — Given the top level of the server root (directly inside `www/`) contains a file or folder that is not a site file or site folder (e.g. `.htaccess`, a search-engine verification file, a hosting-panel folder), When any publish runs, Then that item is left unchanged.
+- **AC-2.3** — Given the top level of the server root (directly inside `castelo-da-cortina/`) contains a file or folder that is not a site file or site folder (e.g. `.htaccess`, a search-engine verification file, a hosting-panel folder), When any publish runs, Then that item is left unchanged.
 
 ### US-3: Manual re-publish
 As a maintainer, I want to start a publish of the current `master` by hand so that I can restore the site after a server problem or a failed publish without making a new commit.
@@ -130,6 +130,7 @@ None.
 - 2026-12-04 — Raised (execute, T-3): lftp logs a whole deleted folder as one line, not each file inside. Decided: the folder line is enough (AC-4.4).
 
 ## Changelog
+- 2026-12-08 — The server root is the `castelo-da-cortina/` folder, not `www/` (owner correction); glossary, AC-1.4 and AC-2.3 updated — Execute (T-8).
 - 2026-12-08 — AC-4.5 port 21 (FTP); NFR-3 exception for unencrypted FTP — owner decision on a T-1 finding — Execute (T-1).
 - 2026-12-04 — AC-4.4: deleted folders are listed as one line — owner decision on an implementer finding — Execute (T-3).
 - 2026-12-04 — AC-4.4 exception for the three top-level files; AC-3.3 uses GitHub's environment-block wording — owner decisions at the design gate — Design.

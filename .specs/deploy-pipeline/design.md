@@ -36,7 +36,7 @@ flowchart LR
     deploy["job: deploy (environment: production - master only, concurrency: production-deploy, timeout 10 min)"]
   end
   deploy --> script["scripts/deploy.sh --ref SHA"]
-  script -->|lftp over plain FTP, password| www[(server www/)]
+  script -->|lftp over plain FTP, password| www[(server castelo-da-cortina/)]
   deploy -->|curl| prod[production / and /sitemap.xml]
   deploy -->|GitHub API| tag[tag deploy-YYYYMMDD-HHMMSS]
   human[maintainer: manual fallback] --> script
@@ -125,7 +125,7 @@ Serves BR-8 and BR-9.
 
 There is no host-key secret: plain FTP has no way to check the server's identity (D-9).
 
-It has one variable, which is not secret: `DEPLOY_PATH`, the site root as the deploy account sees it, for example `www` or `.` (A-3). The port is the FTP default, 21, and is not configured (AC-4.5).
+It has one variable, which is not secret: `DEPLOY_PATH`, the site root as the deploy account sees it, `.`, because the account opens directly in the site folder (A-3, T-1). The port is the FTP default, 21, and is not configured (AC-4.5).
 
 | Failure | What the maintainer sees | Spec |
 |---|---|---|
@@ -233,7 +233,7 @@ These are checked first, in this order.
 - **A-2** — The dedicated account can create, overwrite, delete and set file times in the site root and its folders.
   - Check: in the A-1 session, `put` a test file, `rm` it, and `mkdir`/`rmdir` a folder; then run a `--dry-run` deploy.
   - If false: the account's permissions in the hosting panel need fixing. The design does not change.
-- **A-3** — The site root as the account sees it is known: `www` for a normal login, or `.` if the account is restricted to `www/`.
+- **A-3** — The site root as the account sees it is known: `.` if the account opens in the site folder (`castelo-da-cortina/` on the server, corrected from `www/` on 2026-12-08), or the folder name otherwise. T-1 found `.`.
   - Check: `ls` in the A-1 session shows either `www/` or `index.html` directly.
   - If wrong, the site would be published into a subfolder and the old site would keep serving, so the check would still pass (R-6). That is why the dry run in rollout step 3 is mandatory.
 - **A-4** — `lftp` installs on GitHub's `ubuntu-latest` runner with `apt-get` within NFR-1.
@@ -301,6 +301,7 @@ These are checked first, in this order.
 - 2026-12-04 — Raised (goldfish critic): re-running an old run republishes an old commit. Decided: auto-tag every publish and treat re-run as rollback. Recorded in the spec (US-5, BR-10). For runs older than 30 days, roll back with a revert commit on `master`; the manual fallback does not tag.
 
 ## Changelog
+- 2026-12-08 — The site folder on the server is `castelo-da-cortina/`, not `www/` (owner correction); the deploy account opens in it, so `DEPLOY_PATH` stays `.` — Execute (T-8).
 - 2026-12-08 — `mirror --upload-older`: over FTP, lftp skipped an older same-size file, which a rollback needs to upload (A-5) — Execute (T-1).
 - 2026-12-08 — Switched from SFTP to plain FTP: D-9 added, D-5 superseded, `DEPLOY_KNOWN_HOSTS` dropped, A-1 and A-5 updated, R-8 added — owner decision after T-1 found the account is FTP-only — Execute (T-1).
 - 2026-12-08 — `apt-get update` before installing lftp, so a stale runner package index can't fail the install — Execute (T-6).
