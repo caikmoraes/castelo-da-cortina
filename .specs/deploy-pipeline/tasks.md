@@ -286,7 +286,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 ## S-4: Live on production
 
 ### T-8: Dry run against production and review the first-publish deletions (Owner-run)
-- **Status:** todo
+- **Status:** done
 - **Commit:** — (result recorded here)
 - **Implements:** R-1, R-6, AC-1.4, A-3 (confirmation)
 - **Depends on:** T-1, T-4, T-11
@@ -300,7 +300,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 - **Done when:**
   - The owner confirms the listed deletions, or first rescues files they want to keep (for example by adding them to the repository).
   - **Result** records the number of deletions, the decision, and no host or user.
-- **Result:**
+- **Result:** 2026-12-08. Dry run of `origin/master` c7bc78a against `ftp://<deploy-user>@<host>/.`: **0 deletions** (no `rm`/`rmdir` lines), so R-1 does not materialise. All 373 folder files are listed as `Overwriting old file` + `Transferring file` (css 1, fonts 5, img 349, javascript 1, jsons 13, pages 4): every path already exists on the server, which is the positive target check (R-6, A-3); they differ only in time because the server copies carry manual-upload times, not commit times. The "every file transferred" stop condition was written for an empty or wrong folder; here `Overwriting` shows the live files, so it does not apply. The owner confirmed the folder is `castelo-da-cortina/` (the account's home). Nothing to rescue.
 
 ### T-9: Merge, watch the deliberate failing first run, then the first real publish (Owner-run, with Claude checking logs)
 - **Status:** todo
