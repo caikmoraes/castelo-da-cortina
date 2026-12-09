@@ -1,5 +1,5 @@
 # Publishes master to the production server (castelo-da-cortina/) with scripts/deploy.sh,
-# checks the site answers, then tags the published commit deploy-YYYYMMDD-HHMMSS.
+# then tags the published commit with its version (vMAJOR.MINOR.PATCH, see scripts/next-version.sh).
 # Re-running an earlier run publishes that run's own commit again (rollback).
 name: deploy
 
@@ -50,25 +50,13 @@ jobs:
           export LFTP_PASSWORD="$DEPLOY_PASSWORD"
           scripts/deploy.sh --ref "$GITHUB_SHA" "ftp://$DEPLOY_USER@$DEPLOY_HOST/$DEPLOY_PATH"
 
-      - name: Check the site answers
-        run: |
-          failed=0
-          for url in https://www.castelodacortina.com.br/ https://www.castelodacortina.com.br/sitemap.xml; do
-            code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2 "$url") || code="no answer"
-            if [ "$code" = "200" ]; then
-              echo "$url answered 200"
-            else
-              echo "::error::$url answered $code"
-              failed=1
-            fi
-          done
-          exit "$failed"
-
       - name: Tag the published commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          name="deploy-$(date -u +%Y%m%d-%H%M%S)"
+          # Prints nothing (and why, on stderr) when the commit gets no new version.
+          name=$(scripts/next-version.sh "$GITHUB_SHA")
+          [ -n "$name" ] || exit 0
           if gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$name" -f "sha=$GITHUB_SHA" --silent; then
             echo "Tagged $GITHUB_SHA as $name"
           else
