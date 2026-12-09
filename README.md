@@ -55,7 +55,7 @@ A hospedagem só oferece FTP sem criptografia para a conta do deploy: usuário, 
 - À mão, em Actions → deploy → **Run workflow** (só quem tem acesso de escrita ao repositório): publica a `master` mais recente naquele momento. Rodar em outro branch não publica nada: o GitHub bloqueia o job com a mensagem de que o branch não pode publicar em `production`.
 - Só uma publicação mexe no servidor por vez. Se chegarem várias enquanto uma roda, só a mais recente espera e roda depois; as outras aparecem como canceladas (não é falha).
 
-Cada publicação copia os arquivos, apaga o que sobrou (veja abaixo) e confere se `https://www.castelodacortina.com.br/` e `/sitemap.xml` respondem 200. O log mostra o commit publicado, os arquivos enviados e os apagados. Se qualquer passo falhar, o run fica vermelho e o GitHub manda o aviso de falha para quem fez o merge (conforme as configurações de notificação dele).
+Cada publicação copia os arquivos e apaga o que sobrou (veja abaixo). O pipeline não confere se o site responde depois de publicar: o Cloudflare responde 403 aos servidores do GitHub, então abra o site para conferir. O log mostra o commit publicado, os arquivos enviados e os apagados. Se qualquer passo falhar, o run fica vermelho e o GitHub manda o aviso de falha para quem fez o merge (conforme as configurações de notificação dele).
 
 ### O que é publicado e o que é apagado
 
@@ -67,7 +67,7 @@ Não há trava de conteúdo: o que estiver na `master` é espelhado, mesmo que i
 
 ### Cache do Cloudflare
 
-O pipeline **não** limpa o cache do Cloudflare. Sem limpar, os visitantes podem ver CSS, scripts ou fotos antigos até o cache expirar (e a conferência de 200 pode ser respondida pelo cache). Quando a mudança precisa aparecer na hora, depois da publicação vá no Cloudflare em Caching → **Purge Everything**.
+O pipeline **não** limpa o cache do Cloudflare. Sem limpar, os visitantes podem ver CSS, scripts ou fotos antigos até o cache expirar. Quando a mudança precisa aparecer na hora, depois da publicação vá no Cloudflare em Caching → **Purge Everything**.
 
 ### Tentar de novo depois de uma falha
 
@@ -79,18 +79,24 @@ Nada é repetido automaticamente. Uma publicação que falhou no meio pode deixa
 
 ### Voltar para uma versão anterior (rollback)
 
-- Abra o run da versão desejada em Actions → deploy e clique em **Re-run**. Ele publica o commit daquele run, mesmo que a `master` já tenha andado. O log mostra o aviso `Publishing <commit>, which is not the current head of master (<head>): this is a rollback`; confira os dois commits nele. O run cria uma tag nova, como qualquer publicação.
+- Abra o run da versão desejada em Actions → deploy e clique em **Re-run**. Ele publica o commit daquele run, mesmo que a `master` já tenha andado. O log mostra o aviso `Publishing <commit>, which is not the current head of master (<head>): this is a rollback`; confira os dois commits nele. O rollback não cria tag: o commit já tem a versão dele (ou é código mais antigo que a última versão), e o log diz por quê.
 - O GitHub só deixa re-rodar um run até 30 dias depois dele (e enquanto os logs existirem). Para versões mais antigas, faça um `git revert` dos commits indesejados e envie para a `master`: o revert é publicado e marcado normalmente.
 - O próximo merge na `master` publica a `master` de novo, desfazendo o rollback.
 
-### Tags `deploy-…`
+### Versões (tags `vX.Y.Z`)
 
-Toda publicação do pipeline que dá certo (incluindo a conferência de 200) cria uma tag `deploy-AAAAMMDD-HHMMSS` (data e hora em UTC) no commit publicado, por exemplo `deploy-20261204-153012`. As tags registram quando cada versão foi ao ar; o pipeline só cria tags, nunca move nem apaga. Se o site foi publicado mas a tag não pôde ser criada, o run fica vermelho com a mensagem `Site published but tag … was not created`.
+Quando uma publicação do pipeline dá certo, o commit publicado ganha uma tag de versão no padrão semver (`v1.0.0`, `v1.0.1`, `v1.1.0`…), calculada por `scripts/next-version.sh` a partir das mensagens dos commits desde a última versão:
+
+- `feat!:` (ou qualquer `tipo!:`) no título, ou uma linha `BREAKING CHANGE:` na descrição → sobe a **major** (`v1.4.2` → `v2.0.0`);
+- `feat:` ou `feat(escopo):` no título → sobe a **minor** (`v1.4.2` → `v1.5.0`);
+- qualquer outra mensagem → sobe a **patch** (`v1.4.2` → `v1.4.3`).
+
+A primeira versão é `v1.0.0`. Cada commit tem no máximo uma versão: publicar de novo um commit que já tem versão (outro "Run workflow" sem mudanças, ou um rollback) não cria tag, e publicar um commit mais antigo que a última versão (rollback) também não; o log diz por quê. O pipeline só cria tags, nunca move nem apaga. `scripts/test-next-version.sh` testa essas regras localmente. Se o site foi publicado mas a tag não pôde ser criada, o run fica vermelho com a mensagem `Site published but tag … was not created`.
 
 As tags registram só as publicações do pipeline: a publicação manual (abaixo) **não cria tag**, então depois dela a tag mais recente pode não ser o que está no ar.
 
 ```sh
-git fetch --tags && git tag -l 'deploy-*'
+git fetch --tags && git tag -l 'v*' --sort=-v:refname
 ```
 
 ### Credenciais: o ambiente `production`
@@ -124,7 +130,7 @@ gh secret set DEPLOY_PASSWORD --env production   # pede o valor; nunca passe a s
 
 ### Publicação manual (alternativa)
 
-Use quando o GitHub Actions não puder ser usado (ex.: workflow desativado). Deixa o servidor no mesmo estado que o pipeline, mas **não cria tag**, não confere o site e não limpa o cache.
+Use quando o GitHub Actions não puder ser usado (ex.: workflow desativado). Deixa o servidor no mesmo estado que o pipeline, mas **não cria tag** e não limpa o cache.
 
 1. Instale o `lftp` (Arch: `sudo pacman -S lftp`; Debian/Ubuntu: `sudo apt install lftp`).
 2. A partir de qualquer pasta do repositório, veja o que seria enviado e apagado, sem mudar nada:

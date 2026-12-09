@@ -41,7 +41,7 @@ As a maintainer, I want every update to `master` to be published to the server a
 **Acceptance criteria**
 - **AC-1.1** — Given a commit is pushed or merged to `master`, When the push completes, Then a publish of that commit is requested without any human action, and it runs at once or waits as described in BR-4.
 - **AC-1.2** — Given a publish of commit C succeeds, When anyone requests any site file from the production URL with a cache-busting query string (e.g. `/css/style.css?v=<commit>`), so that the Cloudflare cache is bypassed, Then they receive that file's content as it is in commit C.
-- **AC-1.3** — Given a push to any branch other than `master`, a pull request (from the repository or from a fork), or the creation or push of any tag (including `deploy-…` tags), When it happens, Then no publish starts.
+- **AC-1.3** — Given a push to any branch other than `master`, a pull request (from the repository or from a fork), or the creation or push of any tag (including version tags), When it happens, Then no publish starts.
 - **AC-1.4** — Given a publish succeeds, When a maintainer looks at the server root, Then the site files sit directly in `castelo-da-cortina/` (e.g. `castelo-da-cortina/index.html`, `castelo-da-cortina/css/style.css`), never in a subfolder of it.
 
 ### US-2: Removed files disappear from the site
@@ -64,17 +64,21 @@ As a maintainer, I want to start a publish of the current `master` by hand so th
 As a maintainer, I want to see what a publish did and be warned when it fails so that a broken site doesn't go unnoticed.
 
 **Acceptance criteria**
-- **AC-4.1** — Given a publish has finished copying and then deleting files, When it then requests `https://www.castelodacortina.com.br/` and `https://www.castelodacortina.com.br/sitemap.xml`, Then the publish is marked successful only if both answer with HTTP status 200.
-- **AC-4.2** — Given either of those two addresses answers with anything other than 200 (e.g. 403) or doesn't answer, When the check runs, Then the publish is marked failed.
+- **AC-4.1** — *Suspended 2026-12-09 (owner decision): Cloudflare answers 403 to GitHub's runners, so the check step was removed and the publish succeeds without it.* Given a publish has finished copying and then deleting files, When it then requests `https://www.castelodacortina.com.br/` and `https://www.castelodacortina.com.br/sitemap.xml`, Then the publish is marked successful only if both answer with HTTP status 200.
+- **AC-4.2** — *Suspended 2026-12-09 with AC-4.1.* Given either of those two addresses answers with anything other than 200 (e.g. 403) or doesn't answer, When the check runs, Then the publish is marked failed.
 - **AC-4.3** — Given a publish fails at any step (connection, copy, deletion, check), When it ends, Then the run shows as failed on GitHub, and GitHub sends its standard failure notification to the user who triggered it (for a merged pull request, the person who merged it), according to that user's GitHub notification settings. For a re-run (BR-6, BR-10), GitHub's own rule for re-runs decides who is notified.
 - **AC-4.4** — Given a publish runs, When a maintainer opens its log, Then the log shows the published commit, the list of files created or changed on the server (unchanged files are not listed), and the list of files and folders deleted on the server (a folder deleted as a whole is one line naming the folder, not each file inside it), each path written relative to the server root (e.g. `css/style.css`). Exception: the three top-level site files (`index.html`, `robots.txt`, `sitemap.xml`) are uploaded and listed on every publish, changed or not.
 - **AC-4.5** — Given a publish runs, When anyone reads its log, Then the server address, the server account's user name and its password do not appear in it. The port is not secret: it is the standard FTP port 21.
 
-### US-5: A record of every publish
-As a maintainer, I want every successful publish to leave a tag on the published commit so that I can see which version the pipeline last published and when each version went out. Tags record pipeline publishes only: a publish done with the manual fallback (BR-9) creates no tag, so after one the newest tag may not be what is live; the README says so.
+### US-5: A version for every published commit
+As a maintainer, I want every newly published commit to get a semver version tag (`vMAJOR.MINOR.PATCH`) so that I can see which version the pipeline last published and when each version first went out. Tags record pipeline publishes only: a publish done with the manual fallback (BR-9) creates no tag, so after one the newest tag may not be what is live; the README says so.
 
 **Acceptance criteria**
-- **AC-5.1** — Given a publish of commit C succeeds (including the AC-4.1 check), When it ends, Then the repository has a new tag `deploy-YYYYMMDD-HHMMSS` pointing at C, where the date and time are the UTC moment the tag was created (e.g. `deploy-20261204-153012`).
+- **AC-5.1** — Given a publish of commit C succeeds, When it ends, Then (changed 2026-12-09, owner decision; previously a `deploy-YYYYMMDD-HHMMSS` tag on every publish):
+  - if no `vX.Y.Z` tag exists yet, C is tagged `v1.0.0`;
+  - if C already has a `vX.Y.Z` tag, no tag is created and the log names that version;
+  - if C is part of the latest version's history (a rollback to older code), no tag is created and the log says so;
+  - otherwise C is tagged with the latest version bumped by the commit messages after it: the major for a subject `type!:` / `type(scope)!:` or a body line `BREAKING CHANGE:`, else the minor for a subject `feat:` / `feat(scope):`, else the patch.
 - **AC-5.2** — Given a publish fails at any step, When it ends, Then no tag is created for it.
 - **AC-5.3** — Given tags already exist, When any publish runs, Then no existing tag is moved or deleted.
 - **AC-5.4** — Given a publish succeeded on the server but creating its tag fails, When the run ends, Then the run is marked failed and its log says that the site was published but the tag was not created.
@@ -95,7 +99,7 @@ As a maintainer, I want every successful publish to leave a tag on the published
 - **BR-7** — Credentials for the server are never stored in the repository (which is public) and never printed in logs.
 - **BR-8** — The Cloudflare cache is not purged by the pipeline. After a publish, a maintainer purges it by hand when the change must show at once.
   - Edge: without a purge, visitors may see old CSS, scripts or photos until the cache expires; the AC-4.1 check may also be answered from the cache, so it proves the site is reachable, not that the new version is live.
-- **BR-9** — `README.md` describes the automatic publish (when it runs, how to retry it, how to roll back (re-running an earlier run, or a revert on `master` when the run is too old to re-run) and what the `deploy-…` tags mean (and don't mean after a manual publish), what credentials it needs and where they are kept, the BR-2 deletion boundary and the manual cache purge) and keeps the manual deploy steps as a fallback, updated so that they leave the server in the same state as the pipeline (BR-1, BR-2). `CLAUDE.md` is updated too: its "No deployment config is committed" note is replaced by where the pipeline lives and the rule that the site-files list must be kept in step with the README.
+- **BR-9** — `README.md` describes the automatic publish (when it runs, how to retry it, how to roll back (re-running an earlier run, or a revert on `master` when the run is too old to re-run) and what the version tags mean (and don't mean after a manual publish), what credentials it needs and where they are kept, the BR-2 deletion boundary and the manual cache purge) and keeps the manual deploy steps as a fallback, updated so that they leave the server in the same state as the pipeline (BR-1, BR-2). `CLAUDE.md` is updated too: its "No deployment config is committed" note is replaced by where the pipeline lives and the rule that the site-files list must be kept in step with the README.
 - **BR-10** — Rollback: re-running an earlier run on GitHub (its "Re-run" button) publishes the commit that the original run resolved, even if `master` has moved on since. This holds for runs started by a push, by "Run workflow" and for runs that were cancelled while waiting (BR-4). This is the intended way to go back to an earlier version.
   - Edge: the commit being published is not the current head of `master` → the log shows a warning naming both commits (published and current head), and the publish otherwise behaves normally, including its own new tag (US-5).
   - Edge: after a rollback, the next `master` update publishes the latest `master` again, undoing the rollback.
@@ -127,9 +131,13 @@ None.
 - 2026-12-04 — Raised (goldfish critic): manual fallback publishes leave no tag, so the newest tag may not be live. Decided: tags record pipeline publishes only; the manual fallback doesn't tag; README states it (US-5).
 - 2026-12-04 — Raised (design): the three top-level files can't be compared cheaply. Decided: they are uploaded and listed on every publish (AC-4.4 exception).
 - 2026-12-04 — Raised (design): a separate job to print the spec's own "only master" message. Decided: rely on GitHub's environment block and its wording (AC-3.3 reworded).
+- 2026-12-09 — Raised (owner, T-9): tags should follow semver (`v1.0.0`). Decided: bump from commit messages (conventional commits); start at v1.0.0; a commit that already has a version gets no new tag; a rollback to code older than the latest version gets no tag (US-5, AC-5.1).
+- 2026-12-09 — Raised (execute, T-9): Cloudflare answers 403 to GitHub's runners, so the AC-4.1 check fails although the upload succeeded. Options: a Cloudflare rule letting a secret header through, accepting 403, or dropping the check. Decided: drop the check for now (AC-4.1, AC-4.2 suspended).
 - 2026-12-04 — Raised (execute, T-3): lftp logs a whole deleted folder as one line, not each file inside. Decided: the folder line is enough (AC-4.4).
 
 ## Changelog
+- 2026-12-09 — US-5/AC-5.1: semver version tags computed from commit messages instead of `deploy-YYYYMMDD-HHMMSS`; first v1.0.0; one version per commit; no tag for rollbacks to older code — owner decision — Execute (T-9).
+- 2026-12-09 — AC-4.1 and AC-4.2 suspended: the first real publish (run 48168501979) uploaded every file but the check got 403 from Cloudflare, which blocks GitHub's runners — owner decision — Execute (T-9).
 - 2026-12-08 — The server root is the `castelo-da-cortina/` folder, not `www/` (owner correction); glossary, AC-1.4 and AC-2.3 updated — Execute (T-8).
 - 2026-12-08 — AC-4.5 port 21 (FTP); NFR-3 exception for unencrypted FTP — owner decision on a T-1 finding — Execute (T-1).
 - 2026-12-04 — AC-4.4: deleted folders are listed as one line — owner decision on an implementer finding — Execute (T-3).

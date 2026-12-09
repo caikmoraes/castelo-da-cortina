@@ -14,7 +14,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-04: US-5, BR-10, AC-4.5)
 The design has three new files.
 
 1. `scripts/deploy.sh` is a shell script that publishes **one commit of `master`**. It never publishes the working tree. It extracts the site files of that commit into a temporary folder and gives each file the time of the last commit that changed it. It then uses `lftp` over plain FTP (D-9) to upload the three top-level site files and run `mirror --reverse --delete` for each of the six site folders. Because each mirror is scoped to one site folder, deletions can only happen inside those folders, and nothing else directly in `www/` is ever touched (BR-2). Because file times come from git history, only files whose content changed in git are uploaded and listed (AC-4.4).
-2. A GitHub Actions workflow, `.github/workflows/deploy.yml`, runs that script on every push to `master` and on manual dispatch. It then checks the two production URLs and tags the published commit `deploy-YYYYMMDD-HHMMSS` (US-5).
+2. A GitHub Actions workflow, `.github/workflows/deploy.yml`, runs that script on every push to `master` and on manual dispatch. It then tags the published commit with its semver version, computed by `scripts/next-version.sh` (US-5).
 3. `scripts/test-deploy.sh` proves the deletion boundary and the change detection locally, against a folder target.
 
 GitHub provides the rest:
@@ -38,7 +38,7 @@ flowchart LR
   deploy --> script["scripts/deploy.sh --ref SHA"]
   script -->|lftp over plain FTP, password| www[(server castelo-da-cortina/)]
   deploy -->|curl| prod[production / and /sitemap.xml]
-  deploy -->|GitHub API| tag[tag deploy-YYYYMMDD-HHMMSS]
+  deploy -->|GitHub API| tag[tag vX.Y.Z]
   human[maintainer: manual fallback] --> script
   test[scripts/test-deploy.sh] -->|file:// target| script
 ```
@@ -51,7 +51,7 @@ Serves BR-1, BR-2, BR-3, BR-5, BR-9, AC-1.2, AC-1.4, AC-2.1–2.3, AC-4.4.
 - `--ref` defaults to `origin/master`. Without `--ref`, the script first runs `git fetch origin master`, so the manual fallback always publishes the remote `master`, whatever branch or local changes the maintainer has (BR-3, BR-9).
 
 **Steps:**
-1. **Refuse non-master commits.** Fetch `origin master`. If the commit is not `origin/master` itself or an ancestor of it (`git merge-base --is-ancestor`), exit 64 with `refusing: <commit> is not on master` (BR-3). An ancestor is allowed so that a rollback (BR-10) or the manual fallback with `--ref deploy-…` works.
+1. **Refuse non-master commits.** Fetch `origin master`. If the commit is not `origin/master` itself or an ancestor of it (`git merge-base --is-ancestor`), exit 64 with `refusing: <commit> is not on master` (BR-3). An ancestor is allowed so that a rollback (BR-10) or the manual fallback with `--ref v1.0.0` works.
 2. **Build a clean copy.** `git archive <commit> -- <site files> | tar -x -C <tmp>`. Untracked or modified files in the working tree, such as JPEG originals waiting for `optimize-images.sh`, can never be published.
 3. **Set file times from history.** For each extracted file, set its modification time to `git log -1 --format=%ct <commit> -- <path>`, the last commit that changed it. Unchanged files then keep the same time as the copy already on the server (A-5). For 380 files this takes a few seconds.
 4. **One `lftp` session.** Connection settings come from the caller (below). The session does:
@@ -79,12 +79,12 @@ Serves US-1, US-3, US-4, US-5, BR-3, BR-4, BR-6, BR-7, BR-10, NFR-1–5.
      - run `scripts/deploy.sh --ref "$GITHUB_SHA" "ftp://$DEPLOY_USER@$DEPLOY_HOST/$DEPLOY_PATH"`.
 
      The secrets reach the step only through `env:`.
-  5. **Check** (AC-4.1, AC-4.2). For each of `https://www.castelodacortina.com.br/` and `…/sitemap.xml`:
+  5. **Check** (AC-4.1, AC-4.2). *Removed 2026-12-09: Cloudflare answers 403 to GitHub's runners; the tag now follows the publish directly.* For each of `https://www.castelodacortina.com.br/` and `…/sitemap.xml`:
      - run `curl -sS -o /dev/null -w '%{http_code}' --max-time 20 --retry 2`. The 20 s limit applies to each attempt, and curl retries only timeouts and 5xx, so the check takes at most about 60 s per URL;
      - capture curl's exit status explicitly (`code=$(curl …) || code="no answer"`), then require `code == 200`, or fail with `::error::<url> answered <code>`;
      - redirects are not followed, so a 301 fails.
   6. **Tag** (AC-5.1, AC-5.4). This runs only if every step before it succeeded:
-     - compute `deploy-$(date -u +%Y%m%d-%H%M%S)`;
+     - compute the name with `scripts/next-version.sh "$GITHUB_SHA"` (AC-5.1; it reads the tags that the full-history checkout fetched). If it prints nothing, the commit gets no tag: the reason is in the log and the step succeeds;
      - create a lightweight tag on `$GITHUB_SHA` with `gh api repos/$GITHUB_REPOSITORY/git/refs -f ref=refs/tags/<name> -f sha=$GITHUB_SHA`, using `GH_TOKEN: ${{ github.token }}`;
      - if that fails, report `::error::Site published but tag <name> was not created` and exit 1.
 
@@ -109,7 +109,7 @@ Serves BR-8 and BR-9.
   - when the pipeline runs: on every merge to `master`, and through the "Run workflow" button;
   - how to retry (use "Run workflow", or re-run the *latest* failed run);
   - how to roll back: re-run an earlier successful run and check the warning in its log; when that run is older than 30 days, push a revert commit to `master` instead (spec BR-10);
-  - what the `deploy-…` tags mean: a record of pipeline publishes only. The manual fallback creates no tag, so after a manual publish the newest tag may not be what is live (spec US-5);
+  - what the version tags (`vX.Y.Z`) mean: a record of pipeline publishes only. The manual fallback creates no tag, so after a manual publish the newest tag may not be what is live (spec US-5);
   - the `production` environment, with its secrets and variable;
   - the BR-2 boundary and the site-files list;
   - that the Cloudflare cache is not purged: after a publish, use Caching → Purge Everything when the change must show at once (BR-8);
@@ -146,7 +146,7 @@ There is no data model change.
 1. The owner creates the dedicated FTP account in the hosting panel and runs the checks for A-1, A-2 and A-3 with it.
 2. The owner creates the `production` environment with the branch rule `master`, the three secrets and `DEPLOY_PATH`.
 3. Locally, run `scripts/deploy.sh --dry-run ftp://<user>@<host>/<path>`. The owner reviews what the **first** publish will delete (R-1) and confirms that the paths land in the site root.
-4. Merge the feature to `master`. That push is the first publish. Check its log, the site and the new `deploy-…` tag.
+4. Merge the feature to `master`. That push is the first publish. Check its log, the site and the new version tag.
 
 **Rollback:**
 - For a content change: re-run the run of the earlier version (BR-10), or push a revert commit to `master`.
@@ -256,7 +256,7 @@ These are checked first, in this order.
 |---------|-------|----------|
 | AC-1.1 | e2e | Merge the feature to `master`. A `deploy` run starts on that commit by itself, and its log shows `Publishing commit <sha>`. |
 | AC-1.2 | e2e | After a publish, compare `curl …/css/style.css?v=<sha>` with `git show <sha>:css/style.css`, and do the same for one `pages/` file. |
-| AC-1.3 | static + e2e | The workflow's only triggers are `push` with `branches: [master]` (which excludes tag pushes) and `workflow_dispatch`. Push a test branch and confirm that no run starts. After the first green run, confirm that its `deploy-…` tag started no run. |
+| AC-1.3 | static + e2e | The workflow's only triggers are `push` with `branches: [master]` (which excludes tag pushes) and `workflow_dispatch`. Push a test branch and confirm that no run starts. After the first green run, confirm that its version tag started no run. |
 | AC-1.4 | local test + e2e | `test-deploy.sh` checks `www/index.html` and `www/css/style.css`. The dry run in rollout step 3 shows the real paths. |
 | AC-2.1, AC-2.2, AC-2.3 | local test | `test-deploy.sh` run 1: the stale file and folder are deleted, and the top-level extras keep the same checksums. |
 | AC-3.1 | e2e | "Run workflow" on `master`. The published commit is the head of `master`, and the log shows no rollback warning. |
@@ -301,6 +301,8 @@ These are checked first, in this order.
 - 2026-12-04 — Raised (goldfish critic): re-running an old run republishes an old commit. Decided: auto-tag every publish and treat re-run as rollback. Recorded in the spec (US-5, BR-10). For runs older than 30 days, roll back with a revert commit on `master`; the manual fallback does not tag.
 
 ## Changelog
+- 2026-12-09 — Tag step uses `scripts/next-version.sh` (semver from commit messages, tested by `scripts/test-next-version.sh`) instead of a date-time name — owner decision — Execute (T-9).
+- 2026-12-09 — Check step (5) removed from the workflow, AC-4.1/AC-4.2 suspended: Cloudflare answers 403 to GitHub's runners — owner decision — Execute (T-9).
 - 2026-12-08 — The site folder on the server is `castelo-da-cortina/`, not `www/` (owner correction); the deploy account opens in it, so `DEPLOY_PATH` stays `.` — Execute (T-8).
 - 2026-12-08 — `mirror --upload-older`: over FTP, lftp skipped an older same-size file, which a rollback needs to upload (A-5) — Execute (T-1).
 - 2026-12-08 — Switched from SFTP to plain FTP: D-9 added, D-5 superseded, `DEPLOY_KNOWN_HOSTS` dropped, A-1 and A-5 updated, R-8 added — owner decision after T-1 found the account is FTP-only — Execute (T-1).

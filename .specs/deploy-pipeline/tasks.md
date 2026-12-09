@@ -265,7 +265,7 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
   1. when it publishes: on every merge to `master`, and through "Run workflow";
   2. how to retry: "Run workflow", or re-run the latest failed run;
   3. how to roll back: re-run an earlier successful run and see its warning; GitHub allows re-runs only up to 30 days after a run, so for older versions, push a revert on `master`;
-  4. what the `deploy-…` tags mean, and that a manual publish leaves no tag;
+  4. what the version tags mean, and that a manual publish leaves no tag;
   5. the `production` environment, its four secrets and `DEPLOY_PATH`, and how to refresh the password or host key;
   6. the site-files list and the deletion boundary: only inside the six folders, never at the top of `www/`;
   7. that the Cloudflare cache is not purged, and when to purge by hand (Caching → Purge Everything);
@@ -310,14 +310,14 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 - **Tests first** (expected observations, written before merging):
   1. **The merge push starts a run on the merge commit (AC-1.1).** It fails at login because of the wrong password:
      - the run shows red, and the person who merged gets GitHub's failure e-mail if their notification settings allow it (AC-4.3);
-     - no new `deploy-…` tag exists (AC-5.2);
+     - no new version tag exists (AC-5.2);
      - in `gh run view <id> --log`, a grep finds 0 matches for the host, the user name and the password (AC-4.5, A-6);
      - `scripts/deploy.sh` appears unmasked, which shows masking doesn't garble other text (A-6).
   2. **The owner sets the real `DEPLOY_PASSWORD` and clicks "Run workflow" on `master` (AC-3.1).** This is "run A".
      - It shows green in under 10 min (A-4).
      - The log shows `Publishing commit <head sha>` with no rollback warning.
-     - The log shows folder-prefixed `Transferring`/`Removing` lines (AC-4.4) and 200 for both check URLs (AC-4.1).
-     - A `deploy-YYYYMMDD-HHMMSS` tag points at that SHA (AC-5.1), and it appears unmasked in the log.
+     - The log shows folder-prefixed `Transferring`/`Removing` lines (AC-4.4) and 200 for both check URLs (AC-4.1). *Dropped 2026-12-09: the check step was removed.*
+     - A `v1.0.0` tag points at that SHA (AC-5.1), and it appears unmasked in the log.
      - The log grep again finds 0 matches (AC-4.5).
   3. **Freshness (AC-1.2).** `curl -s 'https://www.castelodacortina.com.br/css/style.css?v=<sha>'` and the same for `pages/contato.html` are identical to `git show <sha>:<path>`.
   4. **A second "Run workflow" ("run B") lists only the three top-level files** (A-5 over FTP, AC-4.4).
@@ -335,12 +335,12 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
   1. **NFR-1:** the push-triggered run of that newer commit is green, and the time from the push to the end of the run is under 10 min (record both times).
   2. **AC-1.3:**
      - pushing a throwaway branch `deploy-test` starts no run;
-     - `gh run list --workflow deploy.yml --json event` shows only `push` and `workflow_dispatch` events. The `deploy-…` tags started nothing.
+     - `gh run list --workflow deploy.yml --json event` shows only `push` and `workflow_dispatch` events. The version tags started nothing.
   3. **AC-3.3, D-7:**
      - `gh workflow run deploy.yml --ref deploy-test` produces a failed run with GitHub's message that the branch is not allowed to deploy to production, and no step ran;
      - then delete `deploy-test`.
   4. **BR-10:**
-     - re-run T-9's "run A", which is now an older commit. It publishes that SHA, logs the rollback warning naming both SHAs, and creates a new tag;
+     - re-run T-9's "run A", which is now an older commit. It publishes that SHA, logs the rollback warning naming both SHAs, and creates no tag (its log says the commit already has a version, AC-5.1);
      - for a site file that differs between run A's SHA and the head, `curl …?v=<run A sha>` matches `git show <run A sha>:<path>`. If no site file differs, record that the content check was not applicable;
      - a following "Run workflow" on `master` publishes the head again, with no warning, and the same `curl` matches the head version.
   5. **BR-4, A-7:**
@@ -370,6 +370,8 @@ Based on: spec.md (approved 2026-12-04, amended 2026-12-08), design.md (approved
 - **Result:** 2026-12-08. The grep finds only the CLAUDE.md note; `test-deploy.sh` passes all 43 checks; shellcheck (koalaman/shellcheck:stable) and actionlint (rhysd/actionlint:latest) report nothing.
 
 ## Owner decisions
+- 2026-12-09 — Raised (owner, T-9): semver tags instead of `deploy-YYYYMMDD-HHMMSS`. Decided: `scripts/next-version.sh` computes them from commit messages (spec AC-5.1); T-9 and T-10 expectations updated.
+- 2026-12-09 — Raised (T-9): run 48168501979 ("run A") published every file, then failed at the check step because Cloudflare answers 403 to GitHub's runners; the site was live and matched `master`. Decided: remove the check step for now; AC-4.1/AC-4.2 suspended. T-9 run A is repeated after this change merges.
 - 2026-12-08 — Raised (T-1): the deploy account is FTP-only and the server has no FTPS. Decided: plain FTP with the dedicated account (design D-9). T-1 check 1 dropped, T-11 added, T-5/T-8/T-9 updated.
 - 2026-12-04 — Raised (goldfish critic): the server address is guessable public DNS but hidden in logs, and was written in the design docs. Decided: it stays secret. It is replaced by `<host>` in every committed file, and T-7 checks that it appears nowhere in the repository.
 
